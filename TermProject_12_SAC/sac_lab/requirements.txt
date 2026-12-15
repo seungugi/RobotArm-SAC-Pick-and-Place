@@ -1,0 +1,9 @@
+# Reference list only. The environment is defined in ../pyproject.toml and installed by uv
+# (bash scripts/setup_sac.sh or scripts/setup_sac.ps1), which also pins torch 2.4.1 (CPU), numpy and OpenCV.
+gymnasium==1.2.1
+mujoco==3.11.0
+PyYAML==6.0.3
+stable-baselines3==2.7.1
+tensorboard==2.20.0
+cloudpickle==3.1.1
+scipy==1.13.1

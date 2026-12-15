@@ -1,0 +1,33 @@
+# uv / Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# SAC training outputs and real-robot trial logs
+TermProject_12_SAC/sac_lab/outputs/
+TermProject_12_SAC/logs/
+# Exported policies: only the deployed policy_best pair is tracked (smoke/test exports are not)
+TermProject_12_SAC/policies/*.npz
+TermProject_12_SAC/policies/*.json
+!TermProject_12_SAC/policies/policy_best.npz
+!TermProject_12_SAC/policies/policy_best.json
+
+# YOLO environment, datasets, training runs and downloaded base weights
+TermProject_12_YOLO/.venv/
+TermProject_12_YOLO/build/
+TermProject_12_YOLO/**/datasets/
+TermProject_12_YOLO/**/runs/
+yolo11n-obb.pt
+*.constraints.txt
+week7-constraints.txt
+
+# colcon workspaces (repository root and TermProject_12_YOLO/source_code)
+build/
+install/
+log/
+
+# editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

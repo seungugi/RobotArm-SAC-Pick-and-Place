@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="315" viewBox="0 0 560 315" role="img" aria-label="실물 로봇팔 영상 업로드 예정">
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1">
+      <stop stop-color="#37495f"/><stop offset="1" stop-color="#121c29"/>
+    </linearGradient>
+    <pattern id="floor" width="56" height="56" patternUnits="userSpaceOnUse" patternTransform="matrix(1 .25 -1 .25 280 229)">
+      <rect width="28" height="28" fill="#a1b7c9" opacity=".08"/>
+      <rect width="28" height="28" x="28" y="28" fill="#a1b7c9" opacity=".08"/>
+    </pattern>
+  </defs>
+  <rect width="560" height="315" fill="url(#bg)"/>
+  <path d="M0 290 280 220 560 290V315H0Z" fill="url(#floor)"/>
+  <g stroke="#7be4d1" fill="none" stroke-width="3" stroke-linejoin="round">
+    <rect x="243" y="95" width="56" height="43" rx="9"/>
+    <path d="m299 109 20-11v37l-20-11z"/>
+    <circle cx="271" cy="116.5" r="10"/>
+  </g>
+  <text x="280" y="183" text-anchor="middle" fill="#f5fafc" font-family="Arial,sans-serif" font-size="23" font-weight="bold">Real Robot</text>
+  <text x="280" y="210" text-anchor="middle" fill="#b2c7dc" font-family="monospace" font-size="13" letter-spacing="2">COMING SOON</text>
+</svg>

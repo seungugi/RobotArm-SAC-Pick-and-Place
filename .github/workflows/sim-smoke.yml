@@ -1,0 +1,46 @@
+# Fresh-machine check: install the uv environment and run a short SAC train + export.
+name: sim-smoke
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    # Linux is the reference; hosted Windows/macOS runners have no GPU and their software
+    # OpenGL may not support MuJoCo's offscreen renderer, so they only report.
+    continue-on-error: ${{ matrix.os != 'ubuntu-latest' }}
+    env:
+      MUJOCO_GL: ${{ matrix.os == 'ubuntu-latest' && 'egl' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: System GL libraries (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libgl1 libegl1 libegl-mesa0 libgl1-mesa-dri libglib2.0-0
+
+      - name: Install (locked if uv.lock is committed)
+        shell: bash
+        run: if [ -f uv.lock ]; then uv sync --locked; else uv sync; fi
+
+      - name: Environment check
+        run: uv run python scripts/check_sac_env.py
+
+      - name: Inspect environment
+        run: uv run python -m week12_sac.inspect_environment --reset-only
+
+      - name: Short training
+        run: uv run python -m week12_sac.train --run-name ci_smoke --steps 1000 --device cpu --threads 2
+
+      - name: Export actor
+        run: uv run python TermProject_12_SAC/tools/export_actor.py TermProject_12_SAC/sac_lab/outputs/ci_smoke/policy_final.zip TermProject_12_SAC/policies/ci_smoke.npz

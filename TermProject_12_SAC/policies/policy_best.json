@@ -1,0 +1,10 @@
+{
+  "source": "policy_best.zip",
+  "source_sha256": "b793ecc68d6deb647cb70437699a6608538b088c45f668a167cbcb8a9d5d2450",
+  "actor_sha256": "ae66afdd3e24247acb4ef252dac9e61ed804408133d205f6d0722a9de44efc70",
+  "steps": 1710000,
+  "max_numpy_torch_error": 8.612871170043945e-06,
+  "test_samples": 1024,
+  "architecture": "20-128-ReLU-128-ReLU-5-tanh",
+  "environment_version": "advanced_pick_place_topcam20_loadgrasp_levelgrasp_openonce_realservo_sb3_v5"
+}

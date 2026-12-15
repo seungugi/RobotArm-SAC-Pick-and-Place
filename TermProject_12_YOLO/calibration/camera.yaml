@@ -1,0 +1,45 @@
+method: board_homography_base_top_v2
+confirmed: true
+image_size:
+- 640
+- 480
+reference_center_xy_m:
+- 0.27
+- 0.0
+square_m: 0.06
+board_corners_xy_m:
+- - 0.21
+  - -0.06
+- - 0.21
+  - 0.06
+- - 0.33
+  - 0.06
+- - 0.33
+  - -0.06
+pixel_corners:
+- - 244.99081420898438
+  - 183.6051025390625
+- - 321.0338134765625
+  - 184.62884521484375
+- - 320.0842590332031
+  - 286.1115417480469
+- - 243.9140625
+  - 284.71929931640625
+pixel_to_board_xy:
+- - -6.1439635589882944e-06
+  - 0.0012102539988411922
+  - -0.007544770336601594
+- - 0.0016044753895158278
+  - 1.6051174041034676e-05
+  - -0.4569313313419904
+- - 4.8090955654454485e-05
+  - 1.7756645734671718e-05
+  - 1.0
+plane: board_surface
+limitation: No lens distortion or cube-height correction; board-plane approximation.
+source_image: session_2edfbb42e828_20261201_184229_358585033.jpg
+axis_assumption: 'base at image top: +X image down; +Y image right. Verify on physical
+  board before motor execution.'
+red_dot_check_px:
+- 283
+- 235

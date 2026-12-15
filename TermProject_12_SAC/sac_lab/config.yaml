@@ -1,0 +1,96 @@
+task:
+  object:
+    half_size_m: 0.0125
+    initial_yaw_random: true
+    xy_observation: top_camera_board_plane_with_tracker
+    yaw_observation: false
+  goal_center_xy:
+  - 0.39
+  - 0.0
+  scenario:
+    straight_max_abs_delta_y_m: 0.025
+  action_dim: 5
+  observation_dim: 20
+  episode:
+    max_steps: 300
+    physical_seconds: 30.0
+  initial_joint_rad:
+  - 0.042951
+  - -1.498699
+  - 1.478757
+  - 0.898913
+  - 1.616816
+  - 0.003068
+training:
+  total_timesteps: 120000
+  seed: 12
+  device: cpu
+  learning_rate: 0.0003
+  # Must cover the whole run: with 100000 the buffer held only recent successful episodes,
+  # the critic forgot board-contact failures and the policy collapsed (0.98 -> 0.0 after ~420k steps).
+  buffer_size: 1000000
+  resume_warmup_steps: 20000
+  learning_starts: 5000
+  batch_size: 256
+  gamma: 0.99
+  tau: 0.005
+  ent_coef: auto_0.1
+  train_freq: 1
+  gradient_steps: 1
+  network_architecture:
+  - 128
+  - 128
+  log_interval: 20
+  progress_interval: 5000
+  checkpoint_frequency: 10000
+  validation_interval: 30000
+  evaluation_episodes_per_scenario: 10
+  validation_seed: 50000
+evaluation:
+  seed: 12000
+  episodes_by_scenario:
+    straight: 34
+    diagonal_left: 33
+    diagonal_right: 33
+environment_version: advanced_pick_place_topcam20_loadgrasp_levelgrasp_openonce_realservo_sb3_v5
+# Real-robot effects (week12_sac/realism.py). Servo values fitted to the lab SO-101 by replaying
+# the joint targets of five real policy trials (2026-12-10 logs, first 60 steps each) through the
+# model: the real servos act like a soft position loop (kp ~11-17 N.m/rad instead of 998), and a
+# command takes effect ~74 ms after the joint reading it was planned from (camera, policy, bus).
+realism:
+  enabled: true
+  servo:
+    shoulder_pan: {kp: 12.8, kv: 1.0, friction: 0.089, force: 2.069}
+    shoulder_lift: {kp: 17.09, kv: 1.0, friction: 0.398, force: 2.318}
+    elbow_flex: {kp: 11.53, kv: 1.0, friction: 0.196, force: 1.935}
+    wrist_flex: {kp: 12.21, kv: 1.0, friction: 0.134, force: 2.214}
+    scale_range: [0.7, 1.4]          # per-episode factor on kp, kv, force and friction
+    delay_s: [0.05, 0.10]            # reading -> command in effect (fitted 0.074 s)
+    ramp_s: 0.05                     # arm_driver TARGET_RAMP_S
+    max_velocity: [1.0, 1.0, 1.0, 1.5, 2.0]   # arm_driver max_vel_rad_s
+  jaw_max_rad: 1.5957               # real gripper opening limit (joints.yaml)
+  # Per-episode reading errors, drawn uniformly within +- (0 = the MuJoCo value is read exactly).
+  # Off (2026-12-13): the robot uses the model's nominal joint zeros, jaw zero and board height;
+  # only the camera's cube XY (board homography) is calibrated on the robot. Earlier runs used
+  # joint 0.02 rad, jaw 0.04 rad, board height 0.004 m, camera 0.005 m bias + 0.0015 m noise.
+  # The servo fit and the command delay above stay on.
+  observation:
+    joint_bias_rad: [0.0, 0.0, 0.0, 0.0, 0.0]
+    jaw_bias_rad: 0.0
+    board_height_bias_m: 0.0
+    camera_bias_m: 0.0
+    camera_noise_m: 0.0005
+    # Sample one entry per episode (ms). Repeated 200 gives it 40% probability.
+    # [0] disables latency. [150] fixes the sensor delay at 150 ms.
+    camera_delay_ms: [0, 100, 200, 200, 300]
+curriculum:
+  enabled: true
+  # Share of training episodes that start with the open jaw already around the cube (pitch
+  # 20-30 deg), so the policy meets closing and grasping from the start (curriculum.ready_start).
+  ready_probability: 0.3
+  restore_probability: 0.48
+  capacity_per_phase: 120
+  phases:
+  - 2
+  - 3
+  - 4

@@ -1,0 +1,15 @@
+{
+  "classes": [
+    {
+      "name": "cube",
+      "point_mode": "obb",
+      "description": "팀에 배정된 큐브의 전체 투영 범위를 감싸는 회전 박스"
+    }
+  ],
+  "task": "obb",
+  "label_geometry": "full_projected_cube_obb_v1",
+  "image_size": [
+    640,
+    480
+  ]
+}

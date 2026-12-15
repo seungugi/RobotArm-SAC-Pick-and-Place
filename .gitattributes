@@ -1,0 +1,17 @@
+# Normalize line endings: shell/Python must stay LF even when cloned on Windows (WSL, Git Bash)
+* text=auto
+*.sh text eol=lf
+*.py text eol=lf
+*.yaml text eol=lf
+*.xml text eol=lf
+Makefile text eol=lf
+*.ps1 text eol=crlf
+# Binary assets
+*.pt binary
+*.npz binary
+*.stl binary
+*.STL binary
+*.png binary
+*.jpg binary
+*.mp4 binary
+*.zip binary
