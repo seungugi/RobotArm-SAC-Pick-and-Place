@@ -6,10 +6,8 @@ SO-101 로봇팔이 초록색 큐브를 집어 하늘색 목표 영역에 내려
 
 | MuJoCo 시뮬레이션 | 실물 로봇팔 |
 | :---: | :---: |
-| [![시드 12에서 큐브를 집어 목표 영역으로 운반하는 MuJoCo 시연](media/mujoco-preview.gif)](media/mujoco-seed12.mp4?raw=true) | ![실물 로봇팔 시연 영상 업로드 예정](media/real-arm-placeholder.svg) |
-| [영상 보기 · 720p MP4](media/mujoco-seed12.mp4?raw=true) · 시드 12 | 촬영 후 업로드 예정 |
-
-<!-- 실물 촬영 후 위 표의 오른쪽 칸에 실물 영상 썸네일과 재생 링크를 넣습니다. -->
+| [![시드 12에서 큐브를 집어 목표 영역으로 운반하는 MuJoCo 시연](media/mujoco-preview.gif)](media/mujoco-seed12.mp4?raw=true) | [![실물 SO-101 로봇팔이 초록색 큐브를 집어 옮기는 모습](media/real-arm-preview.gif)](media/real-arm.mp4?raw=true) |
+| [영상 보기 · 720p MP4](media/mujoco-seed12.mp4?raw=true) · 시드 12 | [영상 보기 · 1080p MP4](media/real-arm.mp4?raw=true) · 60 fps |
 
 ## PC에서 재생하기
 ### Windows · PowerShell
