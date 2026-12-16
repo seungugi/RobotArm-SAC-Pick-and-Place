@@ -9,17 +9,17 @@ joint_offset_rad:
   gripper: -0.18005013757712826
 
 # 팔 5축의 기본 보간 시간. 95는 S자, 80은 사다리꼴 속도, 50은 선형.
-arm_ramp_ms: 95
-reference_lag_rad: 0.10
+arm_ramp_ms: 95 
+reference_lag_rad: 0.10 
 
 # 첫 파지 전까지 손끝 X 관측값과 큐브 XY 노이즈 필터에 사용한다.
-tip_dx_mm: -5.0
-cube_deadband_mm: 1.0
+tip_dx_mm: -5.0  #큐브를 -5만큼 더 가깝게 
+cube_deadband_mm: 1.0 #yolo관측값의 노이즈 커버
 
 # 파지 중에는 gripper 관측값에만 더한다.
-held_jaw_bias_rad: 0.038
+held_jaw_bias_rad: 0.038 
 # 첫 파지 추정부터 회차 종료까지 정책의 목표 X에 더한다.
-goal_dx_mm: -10.0
+goal_dx_mm: -10.0 # 목표지점을 -10만큼 더 가깝게
 
 # 카메라 좌표에 추가할 고정 오프셋과 영상 읽기 전 추가 지연.
 cube_dx_mm: 0.0
