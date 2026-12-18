@@ -7,104 +7,104 @@
 | **선택 Task 및 등급** | **Advanced** — 단일 큐브 무작위 배치 Pick-and-place |
 | **팀원 구성** | `202155582 이승욱`, `202455302 김가연`, `202055648 이상훈` |
 | **개발 플랫폼** | MuJoCo 3.11.0 · ROS 2 · NVIDIA Jetson · SO-101 (`STS3215`) |
-| **최종 배포 모델** | 정책: `TermProject_12_SAC/policies/policy_best.npz` (`1,710,000 steps`, `20-128-ReLU-128-ReLU-5-tanh`)<br>비전: `TermProject_12_YOLO/source_code/week07_vision_control/models/vision_obb_best.pt` (`YOLO11n-OBB`, `mAP50=0.995`) |
+| **최종 배포 모델** | 정책: `TermProject_12_SAC/policies/policy_best.npz`<br>비전: `TermProject_12_YOLO/source_code/week07_vision_control/models/vision_obb_best.pt` |
 | **환경 버전 계약** | `advanced_pick_place_topcam20_loadgrasp_levelgrasp_openonce_realservo_sb3_v5` |
 
 ---
 
 ## 목차
 
-1. [Task 정의 및 시스템 아키텍처](#1-task-정의-및-시스템-아키텍처)
-   - 1.1 선택 과제(Advanced) 명세 및 공통 조건 준수 설계
-   - 1.2 디렉터리 구조 및 모듈별 책임
-   - 1.3 전체 시스템 아키텍처 (학습–배포–실물 런타임)
-2. [구현 방법: 관측·행동·보상·제어 및 Sim-to-Real 대응](#2-구현-방법-관측행동보상제어-및-sim-to-real-대응)
-   - 2.1 에피소드 데이터 및 제어 흐름 (6단계 실행 파이프라인)
-   - 2.2 20차원 관측 공간(Observation) 및 비전·추적 전처리 설계
-   - 2.3 5차원 행동 공간(Action) 및 경계 조건부 DLS 역기구학 제어기
-   - 2.4 잠재함수 기반 V5 보상(Reward) 및 하이브리드 커리큘럼 설계
-   - 2.5 Sim-to-Real 대응: 서보·카메라 도메인 랜덤화 및 실물 미세 보정
-3. [시뮬레이션 실험 결과 및 종료 원인 분석](#3-시뮬레이션-실험-결과-및-종료-원인-분석)
-   - 3.1 시뮬레이션 평가 체계 및 로그 기록 구조
-   - 3.2 단계별 종료 원인(`timeout_<phase>`) 분류 및 보조 정량 검증
-4. [비교실험: 기본 방법 vs 개선 방법](#4-비교실험-기본-방법-vs-개선-방법)
-   - 4.1 파지 기울기 제어 및 보상 비교 (상단 수직 접근 vs 20°~30° 저각도 파지)
-   - 4.2 탐색 커리큘럼 및 리플레이 버퍼 크기 비교 (정책 붕괴 방지 검증)
-   - 4.3 이상적 시뮬레이터 vs 실물 서보 피팅(`realism`) 및 보간 프로파일 비교
-   - 4.4 상단 비전 YOLO11n-OBB 파인튜닝 비교 (`cube_obb` vs `cube_obb2`)
-5. [문제 해결 및 심층 분석 (Troubleshooting)](#5-문제-해결-및-심층-분석-troubleshooting)
-   - 5.1 [핵심 사례] 손목 하향 꺾임에 의한 상단 카메라 큐브 가림(Self-Occlusion) 해결
-   - 5.2 추가 트러블슈팅 사례 종합 (채터링, 그리퍼 플래핑, 오프셋, Z축 제한, 통신 지연)
-   - 5.3 트러블슈팅 전후 비교 요약표
-   - 5.4 남은 한계 및 향후 개선 방향
-6. [재현성 가이드: 의존성, 설정 경로 및 실행 커맨드](#6-재현성-가이드-의존성-설정-경로-및-실행-커맨드)
+1. [작동 정의 및 시스템 아키텍처](#1-작동-정의-및-시스템-아키텍처)
+   - 1.1 프로젝트 명세 및 공통 조건 준수 설계
+   - 1.2 디렉터리 구조 및 모듈별 역할
+   - 1.3 전체 시스템 구조 (학습–배포–실물 실행)
+2. [구현 방법 - 관측, 행동, 보상, 제어 및 Sim-to-Real 대응](#2-구현-방법---관측-행동-보상-제어-및-sim-to-real-대응)
+   - 2.1 에피소드 데이터 및 제어 흐름 (6단계 파이프라인)
+   - 2.2 20차원 관측 공간(Observation) 및 비전 전처리
+   - 2.3 5차원 행동 공간(Action) 및 역기구학(DLS IK) 제어기
+   - 2.4 V5 보상 함수(Reward) 및 커리큘럼 학습 설계
+   - 2.5 Sim-to-Real 대응: 서보·카메라 현실화 및 실물 보정
+3. [시뮬레이션 실험 구조 및 종료 원인 분석](#3-시뮬레이션-실험-구조-및-종료-원인-분석)
+   - 3.1 시뮬레이션 평가 방식 및 로그 기록 구조
+   - 3.2 단계별 종료 원인(`timeout_<phase>`) 분류 및 실패 분석
+4. [비교실험 - 기본 방법 vs 개선 방법](#4-비교실험---기본-방법-vs-개선-방법)
+   - 4.1 파지 각도 제어 비교 (위에서 수직으로 잡기 vs 20°~30° 기울여 잡기)
+   - 4.2 초기 탐색 방식 및 리플레이 버퍼 크기 비교
+   - 4.3 이상적인 시뮬레이터 vs 실물 서보 피팅(`realism`) 및 보간 방식 비교
+   - 4.4 상단 카메라 YOLO11n-OBB 재학습 비교 (`cube_obb` vs `cube_obb2`)
+5. [문제 해결 및 원인 분석 (트러블슈팅)](#5-문제-해결-및-원인-분석-트러블슈팅)
+   - 5.1 손목이 아래로 꺾이면서 상단 카메라의 큐브를 가리는 문제 해결
+   - 5.2 추가로 겪었던 문제들과 해결 과정 (파지 이후 이어서 학습, 진동, 그리퍼 떨림, 좌표 오차, Z축 제한, 통신 지연)
+   - 5.3 오작동 수정 전후 비교 요약표
+   - 5.4 남은 한계 및 아쉬운 점
+6. [실행 환경 및 재현 방법](#6-실행-환경-및-재현-방법)
 7. [팀원별 기여 및 협업 내역](#7-팀원별-기여-및-협업-내역)
 8. [부록: PDF 변환 및 최종 제출물 점검 체크리스트](#8-부록-pdf-변환-및-최종-제출물-점검-체크리스트)
 
 ---
 
-## 1. Task 정의 및 시스템 아키텍처
+## 1. 작동 정의 및 시스템 아키텍처
 
-### 1.1 선택 과제(Advanced) 명세 및 공통 조건 준수 설계
+### 1.1 프로젝트 명세 및 공통 조건 준수 설계
 
-우리 12조는 세 가지 방식 **Advanced**, 단일 큐브 Pick-and-place 과제를 선택하였다. 과제 안내서의 공통 시작·성공 조건을 시뮬레이션(`week12_sac/env.py`, `reward.py`)과 실물 제어 노드(`term_robot_control/policy_node.py`, `arm_driver.py`) 양쪽에 하드코딩된 스크립트(`task_contract.py`)로 강제 고정하여 원하는 기준을 맞출 수 있도록 설정했다.
+우리 12조는 세 가지 난이도 중 **Advanced(단일 큐브 Pick-and-place)** 과제를 선택했다. 과제 안내서에 제시된 시작 조건과 성공 판정 기준을 시뮬레이션(`week12_sac/env.py`, `reward.py`)과 실물 제어 노드(`term_robot_control/policy_node.py`, `arm_driver.py`) 양쪽에 공통 설정 파일(`task_contract.py`)로 고정해 두어, 학습할 때와 실제 로봇을 돌릴 때 기준이 서로 어긋나지 않도록 맞췄다.
 
-| 평가 기준 항목 | 과제 안내서 요구 조건 | 본 프로젝트 구현 및 검증 근거 (파일·함수·수치) |
+| 평가 기준 항목 | 과제 안내서 요구 조건 | 프로젝트 구현 및 확인 방법 (파일·함수·수치) |
 | :--- | :--- | :--- |
-| **조작 물체 및 작업판** | 한 변 `25 mm` 배정 색상 큐브, `60×60 mm` 체커 작업판, 빨간 기준점 `(0.270, 0.000) m` | `advanced_scene.xml` 내 `object_cube_geom` 반변 `0.0125 m`(`CUBE_SIDE=0.025`), 질량 `0.011 kg`, 초록색 큐브 적용. `physicai_arm.xml` 작업판 표면 `SURFACE = -0.0048495945 m`, 기준점 사이트 `(0.270, 0.000)` 일치. |
-| **무작위 시작 배치** | `base_link` 기준 중심 `X ∈ [0.270, 0.330] m`, `Y ∈ [-0.060, 0.060] m`, `yaw ∈ [-π, π]` | `Env.reset()`에서 `rng.uniform(0.270, 0.330)`, `rng.uniform(-0.060, 0.060)`, `rng.uniform(-np.pi, np.pi)`로 매 회차 샘플링. 평가 시 인위적 위치 고정이나 시나리오 기각 미사용(`evaluate_official`). |
-| **초기 로봇 자세** | 빈 그리퍼로 물체와 비접촉 준비 자세에서 시작 | `task_contract.py`의 접힌 자세 `FOLDED = [0.042951, -1.498699, 1.478757, 0.898913, 1.616816, 0.003068] rad`에서 시작. 리셋 직후 `if self.touch: raise RuntimeError('initial contact')`로 비접촉 검증. 실물은 `PolicyNode.home_step()`이 동일 `READY` 자세로 자동 복귀·안정화(`0.5 s`) 후 시작. |
-| **수행 시간 제한** | 시작 신호 후 `30초` 이내 유지 조건까지 완료 | 정책 주기 `DT = 0.1 s`(`10 Hz`), 물리 스텝 `0.002 s`(`SUBSTEPS = 50`). 시뮬레이션 `e.n >= 15000`(`30.0 s`) 및 실물 `now - self.start >= 30` 또는 `self.n >= 300` 도달 시 즉시 종료(`stop('trial limit')`). |
-| **집기·리프트·운반** | 작업면에서 들어 올린 뒤 목표 영역으로 운반 (밀기/끌기 불인정) | `RewardState.sample()`에서 양측 손가락 접촉(`e.dual`, 접촉력 `> 0.005 N`)과 그리퍼 서보 조임 부하(`true >= 0.50`)가 `0.04 s` 지속되어야 파지 인정. 목표 상공에서 바닥 비접촉 공중 상태(`h > 2 mm`, `not e.support`)를 거친 `carried_in == True` 이력이 없으면 해제·성공 판정 불가. |
-| **목표 영역 및 해제·유지** | `(0.390, 0.000) m` 중심 `50×50 mm` 내부에 밑면 전체 포함 + 그리퍼 완전 해제 후 2초 유지 | `inside_goal()` 및 `Env.measure()`가 큐브 중심이 아닌 **8개 3D 꼭짓점 전체의 XY 투영**이 `|x - 0.390| <= 0.025 m`, `|y| <= 0.025 m` 안에 있는지 검사(기울어진 돌출 배제). 해제(`jaw >= 0.50 rad`, 로봇 비접촉, 해제 후 이동 `<= 10 mm`) 후 바닥 지지·정지(`linear_speed < 0.02 m/s`, `angular_speed < 0.5 rad/s`) 상태로 `SUCCESS_STABLE_S = 2.0 s` 연속 유지 시에만 최종 성공 인정. |
+| **조작 물체 및 작업판** | 한 변 `25 mm` 배정 색상 큐브, `60×60 mm` 체커 작업판, 빨간 기준점 `(0.270, 0.000) m` | `advanced_scene.xml`의 `object_cube_geom` 반변을 `0.0125 m`(`CUBE_SIDE=0.025`), 질량을 `0.011 kg`으로 설정하고 초록색 큐브 모델을 적용했다. `physicai_arm.xml`의 작업판 높이 `SURFACE = -0.0048495945 m`와 빨간 기준점 위치 `(0.270, 0.000)`도 동일하게 맞췄다. |
+| **무작위 시작 배치** | `base_link` 기준 중심 `X ∈ [0.270, 0.330] m`, `Y ∈ [-0.060, 0.060] m`, `yaw ∈ [-π, π]` | `Env.reset()`에서 `rng.uniform(0.270, 0.330)`, `rng.uniform(-0.060, 0.060)`, `rng.uniform(-np.pi, np.pi)`로 매 회차 무작위 배치한다. 공식 평가(`evaluate_official`)에서는 특정 위치를 골라 뽑거나 중간 상태에서 시작하는 기능을 모두 껐다. |
+| **초기 로봇 자세** | 빈 그리퍼로 물체와 접촉하지 않은 준비 자세에서 시작 | `task_contract.py`에 정의한 접힌 자세 `FOLDED = [0.042951, -1.498699, 1.478757, 0.898913, 1.616816, 0.003068] rad`에서 출발한다. 리셋 직후 `if self.touch` 검사로 초기 접촉이 없는지 확인하며, 실물 로봇은 `PolicyNode.home_step()`을 통해 같은 `READY` 자세로 이동해 `0.5 s` 동안 안정화한 뒤 시작한다. |
+| **수행 시간 제한** | 시작 신호 후 **30초** 이내 유지 조건까지 완료 | 정책 제어 주기는 `DT = 0.1 s`(`10 Hz`), 물리 연산 스텝은 `0.002 s`(`SUBSTEPS = 50`)이다. 시뮬레이션에서 `e.n >= 15000`(`30.0 s`)이 되거나 실물에서 `30초`(`300스텝`)가 지나면 즉시 종료(`stop('trial limit')`)된다. |
+| **집기·리프트·운반** | 작업면에서 들어 올린 뒤 목표 영역으로 운반 (밀기/끌기 불인정) | `RewardState.sample()`에서 양쪽 손가락이 모두 큐브에 닿고(`e.dual`, 접촉력 `> 0.005 N`) 그리퍼 서보에 조이는 부하(`true >= 0.50`)가 `0.04 s` 이상 걸려야 집은 것으로 인정한다. 또한 목표 영역 위 공중(`h > 2 mm`, 바닥 비접촉)을 거쳐 온 기록(`carried_in == True`)이 없으면 바닥으로 밀어 넣더라도 성공 처리되지 않는다. |
+| **목표 영역 및 해제·유지** | `(0.390, 0.000) m` 중심 `50×50 mm` 내부에 밑면 전체 포함 + 그리퍼 완전 해제 후 2초 유지 | 큐브 중심점만 보는 것이 아니라 `inside_goal()`에서 **큐브 8개 꼭짓점의 XY 좌표가 모두** `abs(x - 0.390) <= 0.025 m`, `abs(y) <= 0.025 m` 안에 들어왔는지 확인해 비스듬히 삐져나온 경우를 걸러낸다. 그리퍼를 충분히 열고(`jaw >= 0.50 rad`, 비접촉, 놓은 뒤 밀림 `<= 10 mm`) 바닥 위에서 거의 멈춘 상태(`linear_speed < 0.02 m/s`, `angular_speed < 0.5 rad/s`)로 `2.0 s`(`SUCCESS_STABLE_S`)를 버텨야 최종 성공이 된다. |
 
-### 1.2 디렉터리 구조 및 모듈별 책임
+### 1.2 디렉터리 구조 및 모듈별 역할
 
-프로젝트 구조는 다음의 3계층으로 분리되어 있다.
-* PC/Jetson 겸용 RL 학습·시뮬레이션 영역(`TermProject_12_SAC/sac_lab`)
-* Jetson 실물 ROS 2 제어 패키지(`term_robot_control`)
-* 상단 카메라 YOLO11n-OBB 비전 패키지(`week07_vision_control`)
+전체 프로젝트 코드는 크게 다음 세 부분으로 나뉘어 있다.
+* PC와 Jetson에서 공통으로 쓰는 강화학습·시뮬레이션 코드 (`TermProject_12_SAC/sac_lab`)
+* Jetson에서 실제 로봇팔을 제어하는 ROS 2 패키지 (`term_robot_control`)
+* 상단 카메라 영상을 받아 큐브 위치를 찾는 YOLO11n-OBB 비전 패키지 (`week07_vision_control`)
 
-기구학·관측·카메라 투영 코드는 학습과 실물 노드가 동일한 수식과 상수를 공유한다.
+기구학 계산이나 관측 벡터 생성, 카메라 좌표 변환 코드는 학습 환경과 실물 제어 노드가 똑같은 수식과 상수를 쓰도록 맞춰 두었다.
 
 ```text
 RobotArm-SAC-Pick-and-Place/
-├── pyproject.toml, uv.lock, Makefile      # SAC 학습/시뮬레이션 Python 3.10 의존성 잠금 및 단축 타깃
-├── scripts/                               # setup_sac.{ps1,sh}, check_sac_env.py, local_ros.sh (Jetson 런타임 환경)
+├── pyproject.toml, uv.lock, Makefile      # SAC 학습/시뮬레이션용 Python 3.10 패키지 버전 고정 및 실행 단축 명령
+├── scripts/                               # setup_sac.{ps1,sh}, check_sac_env.py, local_ros.sh (Jetson 실행 환경 설정)
 ├── TermProject_12_SAC/
 │   ├── policies/
-│   │   ├── policy_best.npz                # 최종 배포용 순수 NumPy Actor 가중치 (w0..w2, b0..b2)
-│   │   └── policy_best.json               # 학습 스텝(1.71M), 아키텍처, 환경 버전 및 SHA-256 체크섬
+│   │   ├── policy_best.npz                # 실물/시뮬 배포용 NumPy Actor 가중치 (w0..w2, b0..b2)
+│   │   └── policy_best.json               # 학습 스텝(1.71M), 네트워크 구조, 환경 버전, SHA-256 체크섬
 │   ├── sac_lab/
-│   │   ├── config.yaml                    # Task, SAC 하이퍼파라미터, Realism(서보/지연), Curriculum 설정
-│   │   ├── models/                        # advanced_scene.xml, physicai_arm.xml, robot.xml 및 STL 충돌 메시
-│   │   └── week12_sac/                    # Gymnasium 환경(env.py), 보상(reward.py), 제어(control.py), 학습/평가
-│   ├── source_code/term_robot_control/    # Jetson 실물 ROS 2 제어 패키지
-│   │   ├── config/                        # joints.yaml (서보/안전 한계), real_arm_calibration.yaml (실측 보정)
-│   │   └── term_robot_control/            # policy_node.py (10Hz 추론), arm_driver.py (100Hz 서보 제어) 등
+│   │   ├── config.yaml                    # 과제 조건, SAC 하이퍼파라미터, Realism(서보/지연), 커리큘럼 설정
+│   │   ├── models/                        # advanced_scene.xml, physicai_arm.xml, robot.xml 및 충돌용 STL 메시
+│   │   └── week12_sac/                    # Gymnasium 환경(env.py), 보상(reward.py), 제어(control.py), 학습/평가 코드
+│   ├── source_code/term_robot_control/    # Jetson 실물 제어용 ROS 2 패키지
+│   │   ├── config/                        # joints.yaml (모터/안전 한계), real_arm_calibration.yaml (실측 보정값)
+│   │   └── term_robot_control/            # policy_node.py (10Hz 추론), arm_driver.py (100Hz 모터 구동) 등
 │   └── tools/                             # export_actor.py, cube_pose.py, sim_twin.py, sim_compare.py
 └── TermProject_12_YOLO/
-    ├── calibration/camera.yaml            # 640x480 픽셀 -> base_link 보드 평면 3x3 호모그래피 행렬
-    ├── training_results/                  # cube_obb(1차), cube_obb2(2차 최종) YOLO 학습 로그(results.csv)
+    ├── calibration/camera.yaml            # 640x480 픽셀 좌표를 작업판 XY 좌표로 바꾸는 3x3 호모그래피 행렬
+    ├── training_results/                  # cube_obb(1차), cube_obb2(2차 최종) YOLO 학습 결과 로그(results.csv)
     └── source_code/
         ├── yolo_dataset_tool.py, yolo_finetune.py, yolo_obb_live.py
         └── week07_vision_control/         # top_camera_publisher.py, yolo_object_detector.py, vision.yaml
 ```
 
-| 구분 | 핵심 파일 경로 | 주요 클래스 / 함수 | 모듈 책임 및 역할 |
+| 구분 | 핵심 파일 경로 | 주요 클래스 및 함수 | 담당 역할 |
 | :--- | :--- | :--- | :--- |
-| **공통 계약·기구학** | `week12_sac/task_contract.py`<br>`week12_sac/chain_data.py`<br>`week12_sac/clearance_data.py` | `FOLDED`, `WORK_LOW`, `WORK_HIGH`<br>`CHAIN`, `LIMITS`, `HULLS` | 환경 버전 문자열, 초기 관절각, 작업공간 경계, `robot.xml`에서 추출한 정밀 FK 체인 및 링크별 충돌 메시 컨벡스 헐 정점 정의 (실물 패키지와 동일 사본 공유) |
-| **역기구학·안전제어** | `week12_sac/control.py`<br>`term_robot_control/control.py`<br>`term_robot_control/guards.py` | `frame()`, `clearance()`, `bounded_dls()`<br>`motor_target()`, `guarded_target()`<br>`pitch_goal()`, `backstop_safe()` | MuJoCo 의존성 없는 순수 NumPy FK/야코비안 계산, 박스 제약 감쇠 최소제곱(DLS) IK, 스텝 축소 백트래킹, 보드 관통 방지 및 실물 Pitch 이탈 복구 |
-| **관측·상단카메라** | `week12_sac/observation.py`<br>`week12_sac/top_camera.py`<br>`term_robot_control/vision_adapter.py` | `encode_observation()`<br>`detection_from_corners()`, `CubeTracker`<br>`Camera.detection()` | 20차원 정규화 관측 벡터 생성, 4개 OBB 픽셀 꼭짓점의 보드 평면 호모그래피 역투영, 가림 시 파지 추정(`holding_cube`) 또는 직전 좌표 유지 |
-| **물리환경·현실화** | `week12_sac/env.py`<br>`week12_sac/realism.py`<br>`week12_sac/gripper_load.py` | `Env`, `MovingJawContactEnv`<br>`Realism.sample()`<br>`GripperLoad`, `SimGripper` | 2 ms 물리 시뮬레이션, 8꼭짓점 목표 포함 검사, 실물 로그 기반 서보 강성(`kp`)·마찰·지연 도메인 랜덤화, 오프스크린 세그멘테이션 가림 모사, 그리퍼 조임 부하 모델링 |
-| **보상·커리큘럼** | `week12_sac/reward.py`<br>`week12_sac/curriculum.py`<br>`week12_sac/motion_history.py` | `RewardState`, `transition_reward()`<br>`hand_potential()`, `pitch_potential()`<br>`SuccessStateReplay`, `ready_start()` | 25개 세부 보상 항 계산, 20°~30° 수평 파지 품질 가중, 리워드 해킹 차단, 개방 접근 시작(30%) 및 중간 단계 스냅샷 복원(48%) 커리큘럼 래퍼 |
-| **학습·평가·변환** | `week12_sac/train.py`<br>`week12_sac/evaluate.py`<br>`tools/export_actor.py` | `ValidationCallback`, `RewardBreakdownCallback`<br>`evaluate_model()`, `evaluate_official()`<br>`export()` | SB3 SAC 학습/재개(`--resume`), 보상 분해 CSV 로깅, Seed 0~9 공식 평가 및 `1280×480` 통합 MP4 녹화, PyTorch MLP → NumPy `.npz` 무손실 추출 |
-| **비전 인식(ROS 2)** | `week07_vision_control/top_camera_publisher.py`<br>`week07_vision_control/yolo_object_detector.py`<br>`week07_vision_control/vision_common.py` | `TopCameraPublisher`<br>`YoloObjectDetector`<br>`BoardMapper`, `extract_detections()` | Jetson CSI 카메라 GStreamer 캡처(`1920×1080@30fps` → `640×480@20Hz` `/top_cam`), CUDA YOLO11n-OBB 추론 및 `/vision/cube/corners` 발행(`depth=1` 최신 유지) |
-| **실물 추론·드라이버** | `term_robot_control/policy_node.py`<br>`term_robot_control/arm_driver.py`<br>`term_robot_control/hardware_interface.py` | `PolicyNode`, `Actor`, `GraspXY`<br>`CubeXYDeadband`, `ArmDriver`<br>`FeetechBus`, `soft_fraction()` | 10 Hz NumPy 정책 추론, 자동 호밍, 서보 부하 기반 파지 위치 추적, 100 Hz S-커브(`95 ms`) 보간, `SimGripper` 성형, `STS3215` 단일 패킷 `groupSyncWrite` 구동 |
+| **공통 조건·기구학** | `week12_sac/task_contract.py`<br>`week12_sac/chain_data.py`<br>`week12_sac/clearance_data.py` | `FOLDED`, `WORK_LOW`, `WORK_HIGH`<br>`CHAIN`, `LIMITS`, `HULLS` | 환경 버전 이름, 시작 관절 각도, 작업 영역 범위, `robot.xml`에서 뽑아낸 정기구학(FK) 체인과 각 링크 충돌 메시의 외곽 정점(`HULLS`) 정의 |
+| **역기구학·안전제어** | `week12_sac/control.py`<br>`term_robot_control/control.py`<br>`term_robot_control/guards.py` | `frame()`, `clearance()`, `bounded_dls()`<br>`motor_target()`, `guarded_target()`<br>`pitch_goal()`, `backstop_safe()` | MuJoCo 없이 NumPy만으로 손끝 위치와 야코비안을 계산하고, 관절 한계를 지키는 역기구학(DLS IK), 스텝 크기 조절, 작업판 충돌 방지 및 손목 각도 복구 처리 |
+| **관측·상단카메라** | `week12_sac/observation.py`<br>`week12_sac/top_camera.py`<br>`term_robot_control/vision_adapter.py` | `encode_observation()`<br>`detection_from_corners()`, `CubeTracker`<br>`Camera.detection()` | 20차원 관측 벡터 생성, 회전 박스(OBB) 4개 꼭짓점을 호모그래피로 작업판 평면 좌표로 변환, 팔에 가려졌을 때 파지 상태 추정 또는 직전 위치 유지 |
+| **물리환경·현실화** | `week12_sac/env.py`<br>`week12_sac/realism.py`<br>`week12_sac/gripper_load.py` | `Env`, `MovingJawContactEnv`<br>`Realism.sample()`<br>`GripperLoad`, `SimGripper` | 2 ms 단위 물리 시뮬레이션, 목표 영역 포함 검사, 실물 모터 로그에 맞춘 서보 강성(`kp`)·마찰·지연 랜덤화, 상단 카메라 가림 재현, 그리퍼 부하 계산 |
+| **보상·커리큘럼** | `week12_sac/reward.py`<br>`week12_sac/curriculum.py`<br>`week12_sac/motion_history.py` | `RewardState`, `transition_reward()`<br>`hand_potential()`, `pitch_potential()`<br>`SuccessStateReplay`, `ready_start()` | 25개 보상 항목 계산, `20°~30°` 저각도 파지 유도, 점수만 반복해서 따는 이상 행동 방지, 열린 그리퍼 접근 시작(30%) 및 중간 단계 복원(48%) 처리 |
+| **학습·평가·변환** | `week12_sac/train.py`<br>`week12_sac/evaluate.py`<br>`tools/export_actor.py` | `ValidationCallback`, `RewardBreakdownCallback`<br>`evaluate_model()`, `evaluate_official()`<br>`export()` | Stable-Baselines3 SAC 학습 및 이어하기(`--resume`), 보상 항목별 CSV 기록, Seed 0~9 평가 및 영상 저장, PyTorch Actor 가중치를 NumPy `.npz`로 추출 |
+| **비전 인식(ROS 2)** | `week07_vision_control/top_camera_publisher.py`<br>`week07_vision_control/yolo_object_detector.py`<br>`week07_vision_control/vision_common.py` | `TopCameraPublisher`<br>`YoloObjectDetector`<br>`BoardMapper`, `extract_detections()` | Jetson CSI 카메라 영상을 받아 `640×480`(`20 Hz`) `/top_cam`으로 발행하고, GPU로 YOLO11n-OBB를 돌려 `/vision/cube/corners` 토픽 발행 |
+| **실물 추론·드라이버** | `term_robot_control/policy_node.py`<br>`term_robot_control/arm_driver.py`<br>`term_robot_control/hardware_interface.py` | `PolicyNode`, `Actor`, `GraspXY`<br>`CubeXYDeadband`, `ArmDriver`<br>`FeetechBus`, `soft_fraction()` | `10 Hz` 주기 정책 추론 및 초기 위치 복귀(호밍), 그리퍼 부하 기반 큐브 위치 추적, `100 Hz` S-커브(`95 ms`) 보간, `STS3215` 모터 묶음 쓰기(`groupSyncWrite`) |
 
-### 1.3 전체 시스템 아키텍처 (학습–배포–실물 런타임)
+### 1.3 전체 시스템 구조 (학습–배포–실물 실행)
 
-실물 로봇 구동 시 Jetson의 GPU 자원은 오직 YOLO11n-OBB 비전 추론에만 할당하고, 제어 정책은 PyTorch나 MuJoCo 없이 `actor.py`의 22줄 순수 NumPy 행렬 연산(`float32`)으로 실행하도록 분리하여 임베디드 환경에서의 의존성 충돌과 추론 지연 지터(jitter)를 제거하였다.
+Jetson에서 실제 로봇을 돌릴 때는 카메라 YOLO 추론에만 GPU를 쓰고, 강화학습 정책 추론은 PyTorch나 MuJoCo를 불러오지 않고 `actor.py`에 작성한 22줄짜리 NumPy 행렬 곱셈 코드(`float32`)로만 돌아가게 분리했다. 이렇게 구성한 덕분에 Jetson의 파이썬 패키지 버전 충돌을 피할 수 있었고 `10 Hz` 제어 주기도 밀리지 않고 일정하게 유지할 수 있었다.
 
 ```mermaid
 flowchart LR
@@ -116,14 +116,14 @@ flowchart LR
         MJ --> CUR --> SB3 --> EXP
     end
 
-    subgraph Artifact["배포 아티팩트"]
+    subgraph Artifact["배포 파일"]
         NPZ["policy_best.npz + .json (20-128-128-5 MLP, SHA-256)"]
         PT["vision_obb_best.pt (YOLO11n-OBB + camera.yaml)"]
     end
 
     EXP --> NPZ
 
-    subgraph Jetson["실물 런타임 파이프라인 (NVIDIA Jetson, ROS 2 Domain 12)"]
+    subgraph Jetson["실물 실행 파이프라인 (NVIDIA Jetson, ROS 2 Domain 12)"]
         CAM["top_camera_publisher (CSI 1920x1080 -> 640x480, 20Hz)"]
         YOLO["yolo_object_detector (CUDA 추론, QoS depth=1)"]
         POL["policy_node.py (10Hz: GraspXY + Actor + Bounded DLS IK)"]
@@ -144,11 +144,11 @@ flowchart LR
 
 ---
 
-## 2. 구현 방법: 관측·행동·보상·제어 및 Sim-to-Real 대응
+## 2. 구현 방법 - 관측, 행동, 보상, 제어 및 Sim-to-Real 대응
 
-### 2.1 에피소드 데이터 및 제어 흐름 (6단계 실행 파이프라인)
+### 2.1 에피소드 데이터 및 제어 흐름 (6단계 파이프라인)
 
-실물 로봇과 시뮬레이션에서 한 에피소드(최대 30초, 300스텝)가 시작되어 종료될 때까지의 데이터 및 제어 신호 흐름은 아래 6단계로 작동한다.
+시뮬레이션과 실물 로봇에서 한 회차(최대 30초, 300스텝)가 시작되어 큐브를 옮기고 끝날 때까지 데이터와 제어 명령은 다음 6단계 순서로 흐른다.
 
 ```mermaid
 sequenceDiagram
@@ -157,320 +157,323 @@ sequenceDiagram
     participant D as ArmDriver (100Hz / State 50Hz)
     participant S as Feetech STS3215 (ID 1~6)
 
-    Note over P,S: [1단계] 에피소드 초기화 및 안전 호밍
+    Note over P,S: [1단계] 에피소드 시작 및 준비 자세 이동(호밍)
     P->>D: /safety/hold (False) - 이전 회차 Hold 해제
-    D->>P: /v5_measured/joint_states (실측 영점 보정 q, gripper effort)
-    P->>D: frame_id="home" 목표 발행 (바닥 여유 <20mm 시 수직 상승 후 0.3 rad/s 이동)
-    Note over C,P: READY 도달 후 0.5s 안정화 및 최신 큐브 검출(<=0.3s) 확인 시 타이머 시작
+    D->>P: /v5_measured/joint_states (영점 보정된 관절각 q, 그리퍼 부하)
+    P->>D: frame_id="home" 목표 발행 (바닥 여유 <20mm면 위로 먼저 든 뒤 0.3 rad/s 이동)
+    Note over C,P: READY 자세 도달 후 0.5s 대기 및 최신 큐브 검출(<=0.3s) 확인 후 시작
 
-    loop 매 0.1s 정책 틱 (n = 0 .. 299)
-        Note over C,P: [2단계] 관측 수집 및 비전/파지 추적 전처리
+    loop 매 0.1s 제어 주기 (n = 0 .. 299)
+        Note over C,P: [2단계] 센서값 수집 및 큐브 위치 추적
         C->>P: /vision/cube/corners (640x480 OBB 4꼭짓점, 타임스탬프)
-        P->>P: 호모그래피 역투영 -> CubeXYDeadband(1mm) -> GraspXY 가림/지연 보상
-        P->>P: FK(tip, pitch) 계산 및 실물 관측 오프셋(tip_dx, jaw_bias, goal_dx) 반영
+        P->>P: 호모그래피 변환 -> CubeXYDeadband(1mm) -> GraspXY 가림 보완
+        P->>P: FK(손끝 위치, 기울기) 계산 및 실물 관측 보정값 반영
 
-        Note over P: [3단계] 20D 관측 인코딩 및 NumPy Actor 추론
+        Note over P: [3단계] 20차원 관측 벡터 생성 및 정책 추론
         P->>P: obs = encode_observation(...) -> a = Actor.predict(obs) in [-1, 1]^5
 
-        Note over P: [4단계] 기준 자세 보간, 액션 스케일링 및 경계 DLS IK
+        Note over P: [4단계] 기준 자세 계산, 액션 스케일링 및 역기구학(IK)
         P->>P: reference = q + clip_line(command - q, 0.10 rad)
-        P->>P: guarded_target(reference, a) -> 5행 야코비안 DLS + 바닥 여유(>=0.5mm) 백트래킹
+        P->>P: guarded_target(reference, a) -> 5행 야코비안 DLS + 바닥 여유(>=0.5mm) 검사
 
-        Note over P,S: [5단계] ROS 2 명령 발행 및 100Hz 서보 구동
-        P->>D: /v5_measured/joint_targets (TARGET_JUMP_LIMIT <= 0.24 rad)
-        D->>D: 독립 안전 검증(ARM_TARGET_JUMP <= 0.25, backstop_safe >= -1mm)
-        D->>S: 100Hz 95ms S-커브 보간(5축) + SimGripper 성형(6축) -> groupSyncWrite(acc=254)
-        S-->>D: 엔코더 위치(6축) 및 그리퍼 부하(주소 60, 2-byte) 피드백
+        Note over P,S: [5단계] ROS 2 토픽 발행 및 100Hz 서보 구동
+        P->>D: /v5_measured/joint_targets (점프 제한 <= 0.24 rad)
+        D->>D: 드라이버 안전 검사(점프 <= 0.25 rad, backstop_safe >= -1mm)
+        D->>S: 95ms S-커브 보간(팔 5축) + SimGripper(그리퍼) -> groupSyncWrite(acc=254)
+        S-->>D: 현재 엔코더 각도(6축) 및 그리퍼 현재 부하(주소 60) 응답
     end
 
-    Note over P,D: [6단계] 완료 또는 30초 도달 시 /safety/hold (True) 발행 및 자세 고정
+    Note over P,D: [6단계] 완료 또는 30초 도달 시 /safety/hold (True) 발행 및 정지
 ```
 
-1. **에피소드 시작 및 안전 호밍 (`Env.reset` / `PolicyNode.before_policy`, `home_step`)**:
-   - 시뮬레이션은 관절을 `FOLDED`로 즉시 리셋하고 도메인 랜덤화 파라미터(`Realism.sample`)와 큐브 초기 위치·회전을 샘플링한다.
-   - 실물 `policy_node.py --execute`는 먼저 이전 회차가 남긴 드라이버 홀드를 해제(`/safety/hold: false`)한 뒤, 이동 링크들의 보드 여유 높이 `clearance(q)[1:].min()`이 `HOME_LIFT_CLEARANCE = 20 mm` 미만이면 작업판 긁힘을 막기 위해 수직 상승 액션(`[0, 0, 1, 0, 0]`, 스텝당 `4 mm`)을 먼저 수행한다. 이후 `HOME_SPEED = 0.3 rad/s`로 `READY`(`FOLDED`)까지 직선 보간 이동하고, `READY_JOINT_TOL = 0.12 rad` 및 `READY_TIP_TOL = 15 mm` 이내에서 `HOME_SETTLE_S = 0.5 s` 동안 정지한 뒤 `VISION_FRESH_S = 0.3 s` 이내의 유효 큐브 검출이 들어오면 30초 카운트다운을 시작한다.
-2. **관측 수집 및 전처리 (`on_joints`, `on_vision`, `CubeTracker` / `GraspXY`)**:
-   - `arm_driver`가 `50 Hz`로 발행하는 `/v5_measured/joint_states`에는 `real_arm_calibration.yaml`의 6축 실측 영점(`OFFSET`)이 이미 더해진 모델 좌표계 라디안 각도 `q[0..5]`와 그리퍼 서보의 부호 있는 현재 부하율(`effort[5]`, `-1.0~+1.0`)이 담긴다.
-   - `yolo_object_detector`가 발행한 `/vision/cube/corners`의 4개 픽셀 꼭짓점은 `detection_from_corners()`를 통해 작업판 평면 호모그래피(`H`)로 역투영된 후 `cv2.minAreaRect`로 중심 `xy`와 겉보기 크기(`sqrt(면적)/0.025`)로 변환된다.
-   - 실물에서는 첫 파지 전 YOLO 바운딩 박스의 미세 떨림이 접근 제어를 흔드는 것을 막기 위해 `CubeXYDeadband(1.0 mm)` 필터를 거친다. 접근·운반 중 로봇팔이나 그리퍼가 큐브를 가려 검출이 끊기면, 시뮬레이션의 `CubeTracker`와 실물의 `GraspXY`가 파지 상태 여부를 판별하여 **파지 중이면 이미지 촬영 시각 동기 엔코더 변위(`cube + tip_now - tip_at_grasp`)로 큐브 좌표를 추적(`grip_xy`)**하고, 미파지 상태면 최대 `3.0 s`(`VISION_HOLD_S`) 동안 직전 검출 좌표(`last_xy`)를 유지한다.
-3. **정책 추론 (`encode_observation` → `Actor.predict`)**:
-   - 정규화된 `float32` 20차원 관측 벡터 `obs`가 `Actor.predict(obs)`에 입력되어 `Linear(20→128) → ReLU → Linear(128→128) → ReLU → Linear(128→5) → tanh` 순전파를 통해 결정론적 행동 `a ∈ [-1, 1]^5`를 산출한다. BLAS 스레드 수를 `1`로 고정(`OPENBLAS/OMP/MKL_NUM_THREADS=1`)하여 `10 Hz` 타이머 지연을 수 밀리초 이내로 억제한다.
-4. **액션 스케일링, 기준 자세 클리핑 및 안전 역기구학 (`motor_target`, `guarded_target`)**:
-   - 연성 서보의 중력 정상상태 오차(sag)가 매 스텝 재계획되며 팔이 아래로 처지는 현상과, 명령/측정 자세 스위칭 진동을 동시에 막기 위해 계획 기준 자세를 `reference[:5] = q[:5] + (command[:5] - q[:5]) * min(1, 0.10 / max_lag)`로 설정한다.
-   - 기준 자세의 FK 위치 `p`와 기울기 `current`에 상대 증분(`ΔXYZ = a[:3] × 8 mm`, `Δpitch = a[4] × 5°`)을 더하고 작업공간 박스(`WORK_LOW`~`WORK_HIGH`) 및 기울기 한계(`[-60°, 75°]`)로 클리핑한 뒤, `bounded_dls()`로 관절 속도·각도 한계 내부에서 5축 관절 증분 `Δq`를 푼다. 그리퍼 목표는 `command[5] + 0.22 × a[3]`로 누적 갱신하여 파지 후 `a[3] <= 0`을 유지하면 닫힘 예압(preload)이 유지되도록 설계하였다.
-   - 산출된 목표는 `guarded_target()`에서 스텝 비율 `(1.0, 0.5, 0.25, 0.125, 0.0625)` 순으로 줄여가며 목적함수 단조 감소 여부와 6개 충돌 바디의 보드 여유(`path_safe`, `FLOOR_MARGIN = 0.5 mm`)를 모두 통과하는 최대 스텝만 채택한다. 전체 기각(`scale == 0`) 시 팔은 `reference`에 고정하되 그리퍼 명령은 유지해 파지 중인 큐브를 놓치지 않는다.
-5. **ROS 2 토픽 발행 및 100 Hz 서보 제어 (`publish_target` → `ArmDriver._control_step`)**:
-   - `policy_node`는 측정 자세 대비 점프량을 `TARGET_JUMP_LIMIT = 0.24 rad`로 제한하여 `/v5_measured/joint_targets`에 발행한다.
-   - `arm_driver`는 독립적으로 타임스탬프 신선도(`<= 0.20 s`), 단일 퍼블리셔 여부, 점프 한계(`ARM_TARGET_JUMP = 0.25 rad`), 하드웨어 백스톱(`backstop_safe`: 보드 아래 `-1 mm`, 작업공간 외곽 `2 mm`)을 재검증한 뒤, `100 Hz` 루프에서 팔 5축에 `95 ms` 대칭 S-커브(`soft_fraction`)와 전 관절 공통 속도 비율 제한을 적용하고, 그리퍼에는 `SimGripper` 동역학 모델을 적용해 단일 Sync-Write 패킷으로 6개 서보를 구동한다.
-6. **접근 → 파지 → 리프트 → 운반 → 하강 → 릴리즈 및 후퇴의 물리적 동작 흐름**:
-   - **접근(Approach)**: 접힌 자세에서 출발하며 그리퍼를 `OPEN_JAW >= 1.40 rad`(실물 상한 `~1.60 rad`)까지 완전히 열고, 기울기를 `20°~30°` 저각도로 맞추면서 고정 핑거 안쪽 면 기준 큐브와 `10 mm` 여유 간격을 둔 개방 웨이포인트에 진입한다.
-   - **파지(Grasp)**: 큐브가 양 손가락 사이에 정렬되면 그리퍼를 닫는다(`a[3] < 0`). 큐브 폭(`25 mm`)에 의해 실측 그리퍼 각도가 `~0.12 rad` 부근에서 멈추는 동안 명령 각도는 음수 하한(`-0.175 rad`)까지 내려가며, `SimGripper`가 `BLOCK_GAP(0.08 rad)` 지연을 감지해 최대 닫힘 명령을 인가함으로써 서보 조임 부하(`load >= 0.50`)가 형성된다. 정책은 직전 그리퍼 명령(`obs[19] < 0`)과 멈춘 그리퍼 각도(`obs[7]`)의 조합으로 파지 성공을 스스로 인지한다.
-   - **리프트 및 운반(Lift & Carry)**: 큐브 밑면 높이를 `10 mm`(`LIFT_HEIGHT`) 이상 들어 올린 상태로 목표 중심 `(0.390, 0.000) m` 상공(`ARRIVE_XY <= 8 mm`)까지 수평 운반한다.
-   - **하강·릴리즈·후퇴(Lower, Release & Retreat)**: 목표 영역 내부에서 큐브 밑면 높이가 `5 mm`(`PLACED_HEIGHT`) 이하가 될 때까지 수직 하강한다(`25°` 기울기 파지 특성상 하단 핑거가 먼저 보드에 닿아 큐브가 `0.1~0.3 mm` 떠 있는 상태에서 정지). 이후 그리퍼를 `0.50 rad` 이상 완전히 열어 큐브를 보드에 안착시키고, 큐브를 건드리지 않도록 손끝을 `20 mm`(`RETREAT_GAP`) 이상 뒤/위로 후퇴시킨 채 2초 정지 조건을 충족하여 회차를 마친다.
+1. **에피소드 시작 및 준비 자세 이동 (`Env.reset` / `PolicyNode.before_policy`, `home_step`)**
+   - 시뮬레이션에서는 관절 각도를 `FOLDED` 자세로 바로 초기화하고, 서보 특성 랜덤화(`Realism.sample`)와 큐브 초기 위치·회전각을 뽑는다.
+   - 실물에서 `policy_node.py --execute`를 실행하면 먼저 직전 회차 종료 때 걸려 있던 홀드(`/safety/hold: false`)를 푼다. 이때 팔이 작업판 가까이 내려가 있으면(`clearance < 20 mm`) 바로 접힌 자세로 가다가 바닥을 긁을 수 있어서, 수직 상승 명령(`[0, 0, 1, 0, 0]`, 스텝당 `4 mm`)으로 팔을 먼저 들어 올린 다음 `0.3 rad/s`(`HOME_SPEED`) 속도로 `READY` 자세까지 천천히 이동한다. 준비 자세 근처(`0.12 rad`, `15 mm` 이내)에서 `0.5 s` 동안 멈춰 안정화하고, `0.3 s` 이내에 찍힌 최신 YOLO 큐브 좌표가 들어오면 그때부터 30초 제한 시간을 잰다.
+2. **관측 수집 및 큐브 위치 전처리 (`on_joints`, `on_vision`, `CubeTracker` / `GraspXY`)**
+   - `arm_driver`는 `50 Hz` 주기로 `/v5_measured/joint_states`를 발행한다. 여기에는 `real_arm_calibration.yaml`에서 측정한 6축 영점 오프셋(`OFFSET`)이 반영된 관절 각도 `q[0..5]`와 그리퍼 모터에 걸리는 부하(`effort[5]`, `-1.0 ~ +1.0`)가 들어 있다.
+   - `yolo_object_detector`가 보낸 `/vision/cube/corners`의 네 꼭짓점 픽셀 좌표는 `detection_from_corners()`에서 호모그래피 행렬(`H`)을 거쳐 작업판 위 실제 미터 좌표로 바뀐 뒤, `cv2.minAreaRect`를 통해 중심 `xy`와 겉보기 크기로 변환된다.
+   - 실제 카메라에서는 가만히 있는 큐브도 YOLO 박스가 미세하게 떨리기 때문에, 큐브를 처음 잡기 전까지는 `1.0 mm` 이내의 좌표 변화를 무시하는 `CubeXYDeadband` 필터를 거친다. 만약 팔이 다가오거나 운반하는 도중에 큐브가 가려져 검출이 끊기면, 시뮬레이션의 `CubeTracker`와 실물의 `GraspXY`가 그리퍼 각도와 부하를 보고 큐브를 쥐고 있는지 판단한다. **쥐고 있는 상태라면 잡았을 때의 위치에 손끝 이동량을 더해 큐브 위치를 계속 따라가고(`grip_xy`)**, 아직 잡기 전이라면 최대 `3.0 s` 동안 마지막으로 봤던 좌표(`last_xy`)를 유지한다.
+3. **정책 추론 (`encode_observation` → `Actor.predict`)**
+   - 앞 단계에서 정리한 값들을 정규화해 20차원 `float32` 배열로 만든 뒤 `Actor.predict(obs)`에 넣는다. 네트워크는 `Linear(20→128) → ReLU → Linear(128→128) → ReLU → Linear(128→5) → tanh` 구조이며, 출력값으로 `[-1, 1]^5` 범위의 행동 `a`가 나온다. 멀티스레드 오버헤드로 주기가 흔들리지 않도록 BLAS 스레드 수는 1개로 고정했다.
+4. **액션 스케일링, 기준 자세 조절 및 역기구학 계산 (`motor_target`, `guarded_target`)**
+   - 실제 서보 모터는 중력 때문에 명령보다 약간 아래로 처지는데, 매 스텝 현재 측정 각도 `q`에서만 다음 위치를 계산하면 처진 만큼 계속 낮게 계획되어 팔이 점점 가라앉는다. 그렇다고 직전 명령값(`command`)만 기준으로 삼으면 물체에 막혔을 때 목표값이 혼자 멀리 도망간다. 그래서 두 값을 이은 직선 위에서 최대 `0.10 rad`(`REFERENCE_LAG`)까지만 명령 쪽을 따라가도록 기준 자세 `reference`를 잡았다.
+   - 이 기준 자세의 손끝 위치와 기울기에 정책 출력을 곱한 이동량(`ΔXYZ = a[:3] × 8 mm`, `Δpitch = a[4] × 5°`)을 더하고 작업 영역(`WORK_LOW`~`WORK_HIGH`)과 기울기 범위(`[-60°, 75°]`) 안으로 자른 뒤, `bounded_dls()`로 5개 관절의 목표 변화량 `Δq`를 구한다. 그리퍼는 `command[5] + 0.22 × a[3]`처럼 이전 명령에 누적하는 방식을 써서, 큐브를 잡은 뒤 닫기 명령(`a[3] <= 0`)을 유지하면 계속 꽉 쥐는 힘이 걸리게 했다.
+   - 계산된 목표 각도는 `guarded_target()`에서 스텝 크기를 `(1.0, 0.5, 0.25, 0.125, 0.0625)` 순서로 줄여 보면서 목표 오차가 실제로 줄어드는지, 그리고 각 링크의 충돌 메시가 작업판 바닥(`FLOOR_MARGIN = 0.5 mm`)을 침범하지 않는지(`path_safe`) 확인해 안전한 가장 큰 스텝만 통과시킨다. 만약 모든 비율이 위험하다고 나오면(`scale == 0`) 팔은 그 자리에 두고 그리퍼 명령만 유지해 잡은 큐브를 놓치지 않게 했다.
+5. **ROS 2 토픽 발행 및 100 Hz 서보 구동 (`publish_target` → `ArmDriver._control_step`)**
+   - `policy_node`는 현재 측정 각도와 목표 각도의 차이가 `0.24 rad`(`TARGET_JUMP_LIMIT`)를 넘지 않게 제한해 `/v5_measured/joint_targets` 토픽으로 보낸다.
+   - `arm_driver`는 메시지가 `0.20 s` 이내의 최신 명령인지, 점프량이 `0.25 rad` 이내인지, 바닥 아래 `-1 mm` 이상 내려가지 않는지(`backstop_safe`) 한 번 더 검사한다. 이후 `100 Hz` 제어 루프에서 팔 5축은 `95 ms` 길이의 부드러운 S-커브(`soft_fraction`)로 쪼개 움직이고, 그리퍼는 시뮬레이터 그리퍼 움직임을 흉내 내는 `SimGripper`를 거쳐 6개 서보에 한 번에(`groupSyncWrite`) 명령을 내린다.
+6. **접근 → 파지 → 리프트 → 운반 → 하강 → 릴리즈 및 후퇴 동작**
+   - **접근**: 접힌 자세에서 출발하면서 그리퍼를 `1.40 rad` 이상 크게 열고, 손목 기울기를 `20°~30°` 정도로 맞춘 채 고정 손가락 안쪽 면과 큐브 사이에 `10 mm` 여유를 둔 위치로 다가간다.
+   - **파지**: 큐브가 손가락 사이에 들어오면 그리퍼를 닫는다(`a[3] < 0`). `25 mm` 큐브에 막혀 실제 그리퍼 각도는 `0.12 rad` 부근에서 멈추지만 명령값은 `-0.175 rad`까지 내려가면서 모터가 큐브를 단단히 조이게 된다. 정책은 내가 닫으라고 명령했는데(`obs[19] < 0`) 각도(`obs[7]`)가 더 안 줄어드는 것을 보고 큐브를 잡았다는 사실을 알게 된다.
+   - **리프트 및 운반**: 큐브 밑면이 바닥에서 `10 mm`(`LIFT_HEIGHT`) 이상 뜨도록 들어 올린 뒤 목표 중심 `(0.390, 0.000) m` 위쪽(`8 mm` 이내)으로 옮긴다.
+   - **하강·릴리즈·후퇴**: 목표 사각형 안에서 큐브 밑면 높이가 `5 mm` 이하가 될 때까지 내린다(`25°` 정도로 기울여 잡기 때문에 아래쪽 손가락이 판에 먼저 닿아 큐브는 `0.1~0.3 mm` 정도 살짝 뜬 상태가 된다). 그 상태에서 그리퍼를 `0.50 rad` 이상 활짝 열어 큐브를 판에 내려놓고, 손가락이 큐브를 건드리지 않게 `20 mm` 이상 뒤로 물러난 뒤 2초 유지 조건을 채우고 종료한다.
 
 ---
 
-### 2.2 20차원 관측 공간(Observation) 및 비전·추적 전처리 설계
+### 2.2 20차원 관측 공간(Observation) 및 비전 전처리
 
-모든 관측 채널은 시뮬레이터의 특권 정보(실제 접촉력, 큐브 3D 자세, 서보 토크)를 배제하고 **실물 로봇의 엔코더, 상단 RGB 카메라, 정책 자신의 직전 명령 이력만으로 100% 동일하게 구성 가능한 20차원 벡터**(`observation.py`의 `encode_observation`)로 설계하였다.
+정책이 입력으로 받는 20차원 벡터(`observation.py`의 `encode_observation`)에는 시뮬레이터에서만 알 수 있는 실제 접촉력이나 큐브의 정확한 3D 물리 좌표를 넣지 않았다. 대신 **실물 로봇에서도 똑같이 읽을 수 있는 관절 엔코더, 상단 카메라 검출 결과, 그리고 직전 스텝에 정책이 내렸던 명령 기록**만으로 구성했다.
 
-| 인덱스 | 관측 변수명 | 정규화 수식 (`observation.py`) | 데이터 출처 (시뮬레이션 / 실물) | 설계 의도 및 역할 |
+| 인덱스 | 관측 항목 | 정규화 수식 (`observation.py`) | 데이터 출처 (시뮬레이션 / 실물) | 넣은 이유 및 역할 |
 | :---: | :--- | :--- | :--- | :--- |
-| `0~2` | 손끝 위치 `tip_xyz` | `(x - 0.300)/0.08`, `y/0.08`, `(z - SURFACE)/0.07` | 측정 관절 `q[:5]`의 FK (`TOOL=[-0.005, 0, 0.0145]`) | 작업판 중심 `(0.300, 0.000)` 및 보드 표면 기준 엔드이펙터 3D 위치 파악 |
-| `3~4` | 큐브 위치 `cube_xy` | `(cube_x - 0.300)/0.08`, `cube_y/0.08` | 상단 카메라 호모그래피 검출 / 가림 시 `CubeTracker`·`GraspXY` | 파지 대상의 수평 위치 제공 (가림 시에도 파지 추정치로 연속성 유지) |
-| `5~6` | 목표 상대 벡터 `goal - cube` | `(goal_x - cube_x)/0.08`, `(goal_y - cube_y)/0.08` | 목표 `(0.390, 0.000)`(실물 파지 후 `goal_dx` 반영) − `cube_xy` | 운반 방향 및 잔여 거리 직접 제공으로 가치함수·정책 수렴 가속 |
-| `7` | 그리퍼 개방각 `jaw` | `jaw` (단위: `rad`, 무스케일링 `~0.0~1.6`) | `q[5]` 측정값 (실물 파지 중 `+0.038 rad` 보정) | 현재 그리퍼 개폐 폭 확인 및 `obs[19]`와의 비교를 통한 파지 상태 추론 |
-| `8` | 큐브 겉보기 크기 `size` | `sqrt(a * b) / 0.025` (미검출 시 `0.0`) | 역투영된 OBB 최소면적 사각형 변 길이 `a, b` | 원근 투영에 의한 상승 높이 간접 단서 및 부분 가림 정도 반영 |
-| `9` | 비전 검출 여부 `detected` | 검출 `1.0`, 미검출 `0.0` | 현재 프레임 유효 OBB 존재 여부 | `obs[3~6]`이 실시간 카메라 측정값인지 추적기 추정값인지 구분 |
-| `10~12` | 직전 위치 행동 `prev_xyz` | `a_prev[0:3] ∈ [-1, 1]^3` | 직전 스텝 정책 출력 | `obs[13~15]`와 대조하여 명령 추종 지연·충돌·작업한계 도달 감지 |
-| `13~15` | 직전 손끝 변위 `disp_xyz` | `(tip_now - tip_prev) / 0.008` | 연속 두 스텝 FK 손끝 위치 차분 | 서보 처짐, 바닥 접촉, IK 스케일 축소로 인한 실제 이동 달성률 피드백 |
-| `16` | 그리퍼 기울기 `pitch` | `pitch / (π / 2)` | FK 회전행렬 `arctan2(-R[2,0], hypot(R[0,0], R[1,0]))` | 상단 카메라 시야 확보를 위한 `20°~30°` 목표 기울기 유지 상태 관측 |
-| `17` | 직전 기울기 행동 `prev_pitch` | `a_prev[4] ∈ [-1, 1]` | 직전 스텝 5번째 정책 출력 | 기울기 제어 명령 이력 제공 |
-| `18` | 직전 기울기 변화량 `pitch_delta` | `(pitch_now - pitch_prev) / 5°` | 연속 두 스텝 실측 기울기 차분 | 손목 관절 한계 도달 또는 보드 간섭에 의한 회전 차단 여부 인지 |
-| `19` | 직전 그리퍼 행동 `prev_jaw` | `a_prev[3] ∈ [-1, 1]` | 직전 스텝 4번째 정책 출력 | **핵심 파지 추론 채널**: 닫힘 명령(`obs[19] < 0`) 지속 중 `obs[7] ≈ 0.12 rad` 정체 = 큐브 파지 완료 |
+| `0~2` | 손끝 위치 `tip_xyz` | `(x - 0.300)/0.08`, `y/0.08`, `(z - SURFACE)/0.07` | 측정 관절 `q[:5]`의 FK (`TOOL=[-0.005, 0, 0.0145]`) | 작업판 중심 `(0.300, 0.000)`과 바닥 높이를 기준으로 현재 손끝이 어디 있는지 파악 |
+| `3~4` | 큐브 위치 `cube_xy` | `(cube_x - 0.300)/0.08`, `cube_y/0.08` | 상단 카메라 호모그래피 좌표 / 가려지면 `CubeTracker`·`GraspXY` | 잡아야 할 큐브의 작업판 위 XY 위치 (가려졌을 때도 추정 좌표로 끊기지 않게 전달) |
+| `5~6` | 목표까지 남은 벡터 `goal - cube` | `(goal_x - cube_x)/0.08`, `(goal_y - cube_y)/0.08` | 목표 `(0.390, 0.000)`(실물 파지 후 `goal_dx` 반영) − `cube_xy` | 큐브를 어느 방향으로 얼마나 더 옮겨야 하는지 바로 알려주어 학습 속도를 높임 |
+| `7` | 그리퍼 각도 `jaw` | `jaw` (단위: `rad`, `~0.0~1.6`) | `q[5]` 측정값 (실물 파지 중 `+0.038 rad` 보정) | 그리퍼가 얼마나 열려 있는지 확인하고, `obs[19]`와 함께 큐브 파지 여부를 판단 |
+| `8` | 큐브 겉보기 크기 `size` | `sqrt(a * b) / 0.025` (미검출 시 `0.0`) | 역투영된 OBB 사각형의 가로·세로 길이 `a, b` | 큐브가 들렸을 때 원근감으로 커 보이는 정도나 일부 가려진 정도를 간접적으로 반영 |
+| `9` | 카메라 검출 여부 `detected` | 검출 시 `1.0`, 미검출 시 `0.0` | 현재 프레임에서 유효한 큐브 박스를 찾았는지 여부 | 지금 들어온 큐브 좌표가 카메라로 직접 본 값인지, 추적기가 추정한 값인지 구분 |
+| `10~12` | 직전 위치 행동 `prev_xyz` | `a_prev[0:3] ∈ [-1, 1]^3` | 직전 스텝에 정책이 출력한 XYZ 명령 | `obs[13~15]`와 비교해 명령대로 팔이 잘 움직였는지, 바닥이나 한계에 막혔는지 확인 |
+| `13~15` | 직전 손끝 이동량 `disp_xyz` | `(tip_now - tip_prev) / 0.008` | 이전 스텝과 현재 스텝의 FK 손끝 위치 차이 | 서보 처짐이나 충돌 방지 축소 때문에 실제로 손끝이 얼마나 이동했는지 피드백 |
+| `16` | 그리퍼 기울기 `pitch` | `pitch / (π / 2)` | FK 회전행렬 `arctan2(-R[2,0], hypot(R[0,0], R[1,0]))` | 카메라를 가리지 않는 `20°~30°` 기울기를 잘 유지하고 있는지 확인 |
+| `17` | 직전 기울기 행동 `prev_pitch` | `a_prev[4] ∈ [-1, 1]` | 직전 스텝의 5번째 행동 출력 | 직전에 기울기를 어느 쪽으로 바꾸려 했는지 기록 |
+| `18` | 직전 기울기 변화량 `pitch_delta` | `(pitch_now - pitch_prev) / 5°` | 한 스텝 동안 실제로 바뀐 기울기 각도 | 손목 관절 한계나 바닥 간섭 때문에 기울기 회전이 막혔는지 확인 |
+| `19` | 직전 그리퍼 행동 `prev_jaw` | `a_prev[3] ∈ [-1, 1]` | 직전 스텝의 4번째 행동 출력 | **파지 여부 판단 핵심**: 닫기 명령(`obs[19] < 0`)을 계속 내리는데도 `obs[7]`이 `0.12 rad` 근처에서 멈춰 있으면 큐브를 잡은 것으로 파악 |
 
-**설계 핵심 근거 — 큐브 회전(`yaw`) 채널 제거**: 초기 버전에서는 영상 기반 회전각 2채널(`cos 4θ, sin 4θ`)을 포함했으나, 정사각형 큐브가 상단 카메라 중심에서 벗어날 때 측면이 함께 투영되면서 OBB의 장축 방향이 실제 3D `yaw`와 어긋나는 현상이 발생하였다. 이를 제거하여 관측 차원을 20차원으로 단순화하는 대신, 그리퍼를 최대 개방(`>= 1.40 rad`, 실물 손가락 간격이 `25√2 ≈ 35.4 mm` 대각선 폭보다 충분히 넓음)한 뒤 진입하도록 보상으로 유도하여 임의의 초기 `yaw ∈ [-π, π]`에서도 닫힘 시 자연스럽게 큐브가 정렬되며 파지되도록 해결하였다.
+**큐브 회전각(`yaw`) 채널을 뺀 이유**: 처음 설계할 때는 카메라에서 본 큐브 회전각 2채널(`cos 4θ, sin 4θ`)도 관측에 넣었었다. 그런데 큐브가 카메라 바로 아래에서 조금만 옆으로 벗어나도 큐브의 윗면뿐 아니라 옆면까지 같이 찍히면서, YOLO 회전 박스의 각도가 실제 큐브의 3D 회전각(`yaw`)과 꽤 다르게 나오는 문제가 있었다. 그래서 혼란을 주는 회전각 채널은 아예 빼서 20차원으로 줄이고, 대신 그리퍼를 `1.40 rad` 이상 크게 벌려서(`25 mm` 큐브의 대각선 길이인 약 `35.4 mm`보다 넓게) 접근하도록 보상을 주었다. 이렇게 하니 큐브가 어떤 각도로 놓여 있든 그리퍼를 닫을 때 손가락 면에 맞춰 자연스럽게 돌아가며 잡혔다.
 
 ---
 
-### 2.3 5차원 행동 공간(Action) 및 경계 조건부 DLS 역기구학 제어기
+### 2.3 5차원 행동 공간(Action) 및 역기구학(DLS IK) 제어기
 
-정책의 출력 `a = [a_0, a_1, a_2, a_3, a_4]^T ∈ [-1, 1]^5`는 관절 각도를 직접 지정하는 대신 **작업 공간(Task-space) 상대 변위 + 그리퍼 누적 목표 + 그리퍼 피치 증분**으로 매핑된다(`control.py`).
+정책이 출력하는 5개 값 `a = [a_0, a_1, a_2, a_3, a_4]^T ∈ [-1, 1]^5`는 각 모터 각도를 직접 내보내지 않고, **손끝의 XYZ 상대 이동량 + 그리퍼 누적 목표 + 그리퍼 기울기 변화량**으로 쓰인다(`control.py`).
 
-| 행동 채널 | 제어 대상 | 스텝당 최대 변화량 (`SCALE`) | 목표 산출 방식 및 허용 범위 |
+| 행동 채널 | 제어 대상 | 스텝당 최대 변화량 (`SCALE`) | 목표값 계산 방식 및 제한 범위 |
 | :---: | :--- | :---: | :--- |
-| `a[0], a[1], a[2]` | 손끝 카테시안 변위 `ΔX, ΔY, ΔZ` | 각 축 `±8.0 mm` (`XYZ_SCALE=0.008`) | `clip(p + a[:3]*0.008, WORK_LOW, WORK_HIGH)`<br>`X ∈ [0.180, 0.424] m`, `Y ∈ [-0.110, 0.110] m`, `Z ∈ [SURFACE+0.010, 0.135] m` |
-| `a[3]` | 그리퍼 개폐 증분 `Δjaw` | `±0.22 rad / step` | **명령 누적식**: `clip(jaw_reference + 0.22 * a[3], -0.1745, 1.7453)` (실물 상한 `1.5957 rad`) |
-| `a[4]` | 그리퍼 기울기 증분 `Δpitch` | `±5.0° / step` (`0.0873 rad`) | **측정값 상대식**: `clip(current + a[4]*5°, -60°, 75°)` (`양수 = 아래쪽 하향`) |
+| `a[0], a[1], a[2]` | 손끝 위치 이동 `ΔX, ΔY, ΔZ` | 각 축 `±8.0 mm` (`XYZ_SCALE=0.008`) | `clip(p + a[:3]*0.008, WORK_LOW, WORK_HIGH)`<br>`X ∈ [0.180, 0.424] m`, `Y ∈ [-0.110, 0.110] m`, `Z ∈ [SURFACE+0.010, 0.135] m` |
+| `a[3]` | 그리퍼 개폐 `Δjaw` | `±0.22 rad / step` | **이전 명령에 누적**: `clip(jaw_reference + 0.22 * a[3], -0.1745, 1.7453)` (실물 상한 `1.5957 rad`) |
+| `a[4]` | 그리퍼 기울기 `Δpitch` | `±5.0° / step` (`0.0873 rad`) | **현재 측정 각도 기준**: `clip(current + a[4]*5°, -60°, 75°)` (`양수 = 손목을 아래로 숙임`) |
 
-**경계 조건부 감쇠 최소제곱(Box-Constrained Damped Least-Squares) 역기구학 (`bounded_dls`)**:
-5자유도 팔(`shoulder_pan`, `shoulder_lift`, `elbow_flex`, `wrist_flex`, `wrist_roll`)로 3차원 위치 `p`와 그리퍼 기울기 `pitch`, 그리고 양 손가락의 수평 정렬(`R[2,2] = 0`, 즉 그리퍼 개폐 축이 지면과 평행하도록 롤 고정)을 동시에 제어하기 위해 `5 × 5` 가중 작업 야코비안 `J`와 잔차 벡터 `Δx`를 구성한다(`control.py` L112-121):
+**관절 한계를 고려한 감쇠 최소제곱 역기구학 (`bounded_dls`)**:
+SO-101의 팔 관절 5개(`shoulder_pan`, `shoulder_lift`, `elbow_flex`, `wrist_flex`, `wrist_roll`)로 손끝의 3차원 위치 `p`와 기울기 `pitch`, 그리고 그리퍼가 옆으로 기울어지지 않게 수평을 유지하는 조건(`R[2,2] = 0`)까지 총 5개 목표를 동시에 맞추기 위해 아래와 같이 `5 × 5` 야코비안 행렬 `J`와 목표 오차 `Δx`를 세웠다(`control.py` L112-121).
 
 $$J = \begin{bmatrix} J_p \\ 0.075 \, J_{\text{pitch}} \\ 0.10 \, ((R e_z \times e_z)^T J_r) \end{bmatrix} \in \mathbb{R}^{5 \times 5}, \quad \Delta x = \begin{bmatrix} p_{\text{des}} - p \\ 0.075 (\theta_{\text{des}} - \theta) \\ -0.10 \, R_{2,2} \end{bmatrix} \in \mathbb{R}^5$$
 
-여기서 `cos(pitch)`가 수직에 가까워질 때의 특이점을 막기 위해 분모를 `max(0.12, hypot(R[0,0], R[1,0]))`로 정규화하였다. 일반 무제약 DLS 해 `(J^T J + λI)^{-1} J^T Δx`를 구한 뒤 관절 한계로 사후 클리핑(post-clipping)하면, 특히 초기 접힌 자세(`FOLDED`) 근처에서 한 관절이 한계에 걸릴 때 나머지 관절의 결합 오차가 보정되지 않아 엉뚱한 방향으로 손끝이 튀는 문제가 발생한다. 이를 해결하기 위해 `bounded_dls()`는 감쇠 계수 `λ = 2 × 10^{-5}`를 둔 엄밀 볼록 이차 계획 문제를 **박스 제약 `lo <= Δq <= hi` 내부에서 직접 풀이**한다:
-- 관절별 물리 한계(`LIMITS`), 실측 보정 한계(`calibrated_limits`), 스텝당 최대 속도 한계(`0.095 × [1.0, 1.0, 1.0, 1.5, 2.0] rad`)의 교집합으로 `[lo, hi]`를 정의하고,
-- 초기 투영 해에서 시작해 최대 30회의 좌표 하강(Coordinate Descent)과 비포화 자유 변수 부분공간(free-variable subspace) 선형 보정을 반복하여 수렴 오차 `10^{-6} rad` 이내의 정확한 제약 최적해를 실시간으로 도출한다.
+여기서 그리퍼가 수직에 가까워질 때 `cos(pitch)`가 0에 가까워져 값이 발산하는 것을 막으려고 분모 최솟값을 `0.12`로 잡아주었다. 일반적인 DLS 역기구학처럼 `(J^T J + λI)^{-1} J^T Δx`를 그냥 구한 뒤 관절 한계를 넘는 값만 나중에 잘라내면(클리핑), 특히 시작 자세(`FOLDED`)처럼 관절이 많이 접힌 구간에서 한 관절이 한계에 걸렸을 때 다른 관절들이 이를 보정하지 못해 손끝이 의도한 방향과 다른 쪽으로 튀는 현상이 생겼다.
+이 문제를 막기 위해 `bounded_dls()`에서는 감쇠 계수 `λ = 2 × 10^{-5}`를 두고 **처음부터 관절 허용 범위 `lo <= Δq <= hi` 안에서 해를 찾도록** 구현했다. 물리적 관절 한계(`LIMITS`), 실측 보정 한계, 스텝당 최대 속도 제한을 모두 만족하는 `[lo, hi]` 범위를 먼저 정한 뒤, 최대 30번까지 각 관절 값을 하나씩 범위 안에서 조정(Coordinate Descent)하고 아직 한계에 걸리지 않은 나머지 관절들로 잔여 오차를 한 번 더 다듬어 `10^{-6} rad` 이내로 수렴시켰다.
 
 ---
 
-### 2.4 잠재함수 기반 V5 보상(Reward) 및 하이브리드 커리큘럼 설계
+### 2.4 V5 보상 함수(Reward) 및 커리큘럼 학습 설계
 
-다단계 조작 과제에서 흔히 발생하는 리워드 해킹(큐브 근처에서 그리퍼 여닫기 반복, 들어 올렸다 내려놓기 반복, 바닥으로 큐브 밀어 넣기, 높은 곳에서 투하하기)을 원천 차단하기 위해 `week12_sac/reward.py`에 **상태 잠재함수 차분(Potential Difference) + 최고 기록 갱신(High-Water Mark) + 1회성 마일스톤 + 파지 품질 계수 `q`** 구조를 결합한 25개 보상 항을 설계하였다.
+Pick-and-place처럼 단계가 긴 작업을 강화학습으로 시키다 보면, 큐브를 실제로 옮기지 않고 큐브 옆에서 그리퍼만 열었다 닫았다 하거나, 큐브를 살짝 들었다 내렸다 반복하면서 보상만 계속 챙기는 일명 '리워드 해킹'이 아주 자주 발생했다. 또 그리퍼로 큐브를 집지 않고 바닥으로 밀어서 목표 칸에 넣거나 공중에서 그냥 떨어뜨리는 문제도 있었다. 이를 막기 위해 `week12_sac/reward.py`에서는 **이전 상태와 현재 상태의 잠재값 차이(Potential Difference)만 보상으로 주고, 높이는 에피소드 최고 기록을 갱신할 때만 점수를 주며, 단계별 보너스는 회차당 딱 한 번만 지급**하도록 총 25개 보상 항목을 설계했다.
 
-| 단계 / 범주 | 보상 항 (`TERMS`) | 핵심 수식 및 작동 조건 (`reward.py`) | 가중치 / 보너스 | 리워드 해킹 방지 및 물리적 설계 근거 |
+| 단계 / 구분 | 보상 항목 (`TERMS`) | 계산 방식 및 작동 조건 (`reward.py`) | 가중치 / 보너스 | 이상 행동(리워드 해킹) 방지 및 설계 이유 |
 | :--- | :--- | :--- | :---: | :--- |
-| **접근·개방** | `approach`, `ready`, `close`, `cube_push` | `hand_potential(s') - hand_potential(s)`: 고정 핑거 법선 간격 `10 mm` 개방 웨이포인트 접근(`-160 * reach`) + 원거리 개방 부족 감점(`-3 * deficit`) + 근접 닫힘 크레딧(`+6 * near * credit`). 준비 완료 시 `ready` 보너스, 조기 닫힘/재개방 감점, 파지 전 큐브 밀침 `-60 * Δxy` | 접근 `160/m`<br>`ready +2.0`<br>조기닫힘 `-0.5`<br>밀침 `-60/m` | `ready_open` 달성 전에는 닫힘 크레딧 상한을 고정해 접근 중 개폐 펌핑 이득을 제거하고, 준비 완료 후 그리퍼가 `1.35 → 0.21 rad`로 닫힘에 따라 목표점을 `10 mm` 간격에서 접촉면(`-1 mm`)으로 선형 이동 |
-| **수평 기울기** | `pitch` | `pitch_potential(s') - pitch_potential(s)`: 접근 오차 `35 mm → 10 mm` 구간에서 `20°~30°`(`25° ± 5°`)일 때 최고점 `+2.0`, `55°` 이상 이탈 시 `0`으로 선형 감소 | 최대 `+2.0`<br>(잠재값 차분) | 상태 잠재함수 차분이므로 파지점 근처에서 손목을 위아래로 흔들어도 순보상 합계는 `0` |
-| **파지 확인 및 유지** | `grasp`, `hold_open` | 양측 핑거 접촉(`dual`) + 그리퍼 부하 `>= 0.50`이 `0.04 s` 지속 시 파지 확정. 파지 품질 `q = q_open * q_pitch * q_vis` 계산 후 최초 1회 지급. 하강 전 열림 행동(`a[3] > 0`) 시 미세 감점 | `8.0 * q`<br>열림 `-0.05 * a[3]` | `q_open`(준비 충족 `1.0`, 미충족 `0.3`), `q_pitch`(`<=30°` `1.0` → `60°` `0.1`), `q_vis`(가시율 `>=90%` `1.0` → `50%` `0.1`)의 곱으로 **카메라를 가리지 않는 저각도 정석 파지**에 높은 보상 부여 |
-| **상승(Lift)** | `lift`, `stage_bonus` | `450 * progress(min(h, 0.010))`: 에피소드 최고 높이 `best_lift` 갱신분만 양(+) 보상, 하강 시 감점. `h >= 10 mm` 최초 도달 시 마일스톤 | `450/m` (최대 `+4.5`)<br>달성 `+5.0` | 실물 서보 처짐과 보드 높이 오차(`±4 mm`)를 고려해 목표 높이를 `20~30 mm`에서 실물 달성 가능한 **`10 mm`**로 조정. 상하 진동 시 추가 보상 없음 |
-| **운반(Carry)** | `carry`, `stage_bonus` | `120 * (d_prev - d_now)`: 목표 접근 보상은 `held` 및 `h >= 10 mm`일 때만 지급하되, 목표에서 멀어지는 이동(`d_now > d_prev`)은 파지 여부 무관 항상 감점. `d <= 8 mm` & `h >= 10 mm` 시 도착 보너스 | `120/m`<br>도착 `+5.0` | 공중 파지 운반만 보상하고 바닥 끌기를 배제. 놓친 뒤 뒤로 밀어 다시 운반하는 순환 해킹 시 후퇴 감점으로 순손실 발생 |
-| **하강(Lower)** | `lower`, `stage_bonus`, `drop` | `lower_value(s') - lower_value(s)` (`-120*d - 120*min(h, 0.08)`). 목표 내부 공중 진입(`carried_in`) 후 `h <= 5 mm` 도달 시 `+4.0`. `h > 5 mm`에서 `0.05 s` 이상 파지 상실 시 낙하 감점 | 하강 `120/m`, `+4.0`<br>낙하 `-min(15, 5+200h)` | 목표 중심까지 중심 유도(`-120*d`)를 지속하여 실물 카메라 오차와 회전 큐브 꼭짓점 여유 확보. `4 cm` 상공 투하 시 `-13.0` 강감점으로 공중 투하 차단 |
-| **해제·후퇴·성공** | `release`, `retreat`, `disturbance`, `exit`, `success` | 하강 후 목표 내부 `h <= 5 mm` 지지 상태에서 `4.0 * min(jaw, 1.6)` 잠재값 차분 + 완전 해제(`jaw >= 0.5 rad`, 표류 `<= 10 mm`) 시 `+5.0`. 해제 후 손끝 `20 mm` 후퇴까지 `150/m`(최대 `+3.0`). 해제 후 재접촉 `>3 mm` 이동 시 `-5`, 목표 이탈 시 `-10`. `2.0 s` 정지 유지 시 성공 보너스 | 해제 잠재 `+6.4` + `+5.0`<br>후퇴 최대 `+3.0`<br>성공 `50*(0.4+0.6q)` | 해제 직후 그리퍼가 물러나도록 `retreat` 항을 부여해 해제 과정에서 큐브를 건드려 2초 유지가 깨지는 현상 방지. 성공 보너스(`20~50점`)에도 파지 품질 `q`를 연동 |
-| **제어·충돌 비용** | `step`, `action`, `jaw_rate`, `pitch_effort`, `blocked_motion`, `gripper_board`, `link_board`, `timeout` | 매 스텝 `-0.025`, 행동 크기 `-0.006*||a[:4]||^2`, 그리퍼 변화율 `-0.03*(Δa[3])^2`, 기울기 `-0.003*a[4]^2`. `1 mm` 이상 명령 대비 실제 FK 달성률 `<20%`가 동일 방향(`30°` 이내) 3회 연속 시 `-0.5/step`. 보드 접촉 시 그리퍼 `-0.5`(단, `lower` 달성 후 면제), 링크 `-1.0`. 30초 초과 `-5.0` | 스텝 `-0.025`<br>막힘 `-0.5/step`<br>링크보드 `-1.0/step` | 작업공간 경계나 바닥에 막힌 방향으로 계속 밀어붙이는 행동을 `MotionHistory`로 억제. `20°~30°` 파지에서는 큐브 착지 시 아래 손가락이 보드에 닿으므로 `lower` 이후 `gripper_board` 감점을 꺼서 재상승 부작용 제거 |
+| **접근·개방** | `approach`, `ready`, `close`, `cube_push` | `hand_potential(s') - hand_potential(s)`: 고정 손가락 안쪽 면과 큐브 사이 `10 mm` 여유 지점으로 접근(`-160 * reach`) + 멀리서 덜 열면 감점(`-3 * deficit`) + 가까이서 닫으면 점수(`+6 * near * credit`). 준비 완료 시 `ready` 보너스, 너무 일찍 닫거나 다시 열면 감점, 잡기 전 큐브를 밀면 `-60 * Δxy` | 접근 `160/m`<br>`ready +2.0`<br>조기닫힘 `-0.5`<br>밀침 `-60/m` | 준비 지점(`ready_open`)에 도착하기 전에는 닫기 점수를 제한해서 접근 도중 그리퍼를 여닫으며 점수를 따는 행동을 막았다. 준비 완료 후 그리퍼가 `1.35 → 0.21 rad`로 닫히면 목표점도 `10 mm` 앞 지점에서 실제 접촉면(`-1 mm`)으로 자연스럽게 이어진다. |
+| **수평 기울기** | `pitch` | `pitch_potential(s') - pitch_potential(s)`: 파지점 `35 mm → 10 mm` 거리 안에서 기울기가 `20°~30°`(`25° ± 5°`)일 때 최고 `+2.0`, 대역에서 `55°` 이상 벗어나면 `0`으로 감소 | 최대 `+2.0`<br>(잠재값 차이) | 상태 차이만 지급하므로 큐브 앞에서 손목을 위아래로 흔들어도 점수가 쌓이지 않고 합계가 `0`이 된다. |
+| **파지 확인 및 유지** | `grasp`, `hold_open` | 양쪽 손가락 접촉(`dual`) + 그리퍼 서보 부하 `>= 0.50`이 `0.04 s` 유지되면 파지 확정. 파지 품질 `q = q_open * q_pitch * q_vis`를 곱해 1회 지급. 내려놓기 전 열림 명령(`a[3] > 0`) 시 약한 감점 | `8.0 * q`<br>열림 `-0.05 * a[3]` | 그리퍼를 열고 들어왔는지(`q_open`), 각도가 `30°` 이하로 완만한지(`q_pitch`), 상단 카메라에 큐브가 `90%` 이상 잘 보이는지(`q_vis`)를 곱해서 **카메라를 안 가리고 예쁘게 잡았을 때** 훨씬 큰 점수를 주었다. |
+| **상승(Lift)** | `lift`, `stage_bonus` | `450 * progress(min(h, 0.010))`: 해당 에피소드에서 기록한 최고 높이 `best_lift`를 넘어선 만큼만 `+`, 내려가면 `-`. `h >= 10 mm` 최초 도달 시 보너스 | `450/m` (최대 `+4.5`)<br>달성 `+5.0` | 처음엔 `20~30 mm`를 목표로 잡았으나 실제 로봇은 서보 처짐과 바닥 높이 오차(`±4 mm`) 때문에 도달하지 못하는 경우가 있어, 실물에서도 확실히 넘기는 **`10 mm`**로 낮췄다. 위아래로 흔들어도 최고점 갱신이 아니면 점수가 없다. |
+| **운반(Carry)** | `carry`, `stage_bonus` | `120 * (d_prev - d_now)`: 목표로 가까워지는 점수는 큐브를 잡고 `10 mm` 이상 든 상태에서만 주고, 목표에서 멀어질 때는 잡았든 놓쳤든 무조건 감점. 중심 `8 mm` 이내 & 높이 `10 mm` 이상이면 도착 보너스 | `120/m`<br>도착 `+5.0` | 바닥에 끌고 가는 동작에는 운반 점수를 주지 않는다. 또한 옮기다 떨어뜨린 뒤 뒤로 밀어서 다시 옮기는 꼼수를 쓰면 멀어질 때 감점을 그대로 받아 손해를 보게 된다. |
+| **하강(Lower)** | `lower`, `stage_bonus`, `drop` | `lower_value(s') - lower_value(s)` (`-120*d - 120*min(h, 0.08)`). 공중 운반(`carried_in`) 후 목표 안에서 `h <= 5 mm`까지 내리면 `+4.0`. `5 mm`보다 높은 곳에서 `0.05 s` 이상 놓치면 낙하 감점 | 하강 `120/m`, `+4.0`<br>낙하 `-min(15, 5+200h)` | 내려놓는 동안에도 목표 정중앙까지 계속 중심 유도(`-120*d`)를 걸어 카메라 오차나 회전된 큐브 모서리에 대한 여유를 확보했다. `4 cm` 높이에서 그냥 떨어뜨리면 약 `-13점`이 깎여 공중 투하를 막는다. |
+| **해제·후퇴·성공** | `release`, `retreat`, `disturbance`, `exit`, `success` | 목표 안 `h <= 5 mm`에 놓인 뒤 그리퍼를 여는 만큼 `4.0 * min(jaw, 1.6)` 차이 지급 + 완전 해제(`jaw >= 0.5 rad`, 밀림 `<= 10 mm`) 시 `+5.0`. 이후 손끝이 `20 mm` 멀어질 때까지 `150/m`(최대 `+3.0`). 놓은 뒤 건드려 `3 mm` 이상 밀면 `-5`, 목표 밖 이탈 시 `-10`. `2.0 s` 정지 유지 시 성공 보너스 | 해제 잠재 `+6.4` + `+5.0`<br>후퇴 최대 `+3.0`<br>성공 `50*(0.4+0.6q)` | 손을 뗀 직후 팔이 뒤로 물러나게(`retreat`) 보상을 주어, 그리퍼를 열다가 큐브를 건드려 2초 유지가 깨지는 일을 줄였다. 최종 성공 보너스(`20~50점`)에도 처음 잡을 때의 품질 `q`를 반영했다. |
+| **제어·충돌 비용** | `step`, `action`, `jaw_rate`, `pitch_effort`, `blocked_motion`, `gripper_board`, `link_board`, `timeout` | 매 스텝 `-0.025`, 행동 크기 `-0.006 * sum(a[:4]^2)`, 그리퍼 변화량 `-0.03 * (Δa[3])^2`, 기울기 행동 `-0.003 * a[4]^2`. `1 mm` 이상 이동 명령 대비 실제 FK 이동률이 `20%` 미만인 상태가 같은 방향(`30°` 이내)으로 3번 연속되면 `-0.5/step`. 바닥 접촉 시 그리퍼 `-0.5`(단, `lower` 달성 후에는 `0`), 링크 `-1.0`. 30초 시간 초과 `-5.0` | 스텝 `-0.025`<br>막힘 `-0.5/step`<br>링크바닥 `-1.0/step` | 작업 영역 끝이나 바닥에 막혔는데도 같은 방향으로 계속 밀어붙이는 명령을 `MotionHistory`로 감지해 감점했다. 또한 `20°~30°` 각도로 큐브를 바닥에 내려놓으면 아래 손가락이 바닥에 자연스럽게 닿기 때문에, `lower` 이후에는 그리퍼 바닥 감점을 꺼서 큐브를 다시 들어 올리지 않게 했다. |
 
-**하이브리드 커리큘럼 및 SAC 학습 구성 (`curriculum.py`, `config.yaml`, `train.py`)**:
-- **SAC 하이퍼파라미터**: Stable-Baselines3 기본 `SAC("MlpPolicy")`를 변형 없이 사용하되, 은닉층 `[128, 128]`, 학습률 `3 × 10^{-4}`, 할인율 `γ = 0.99`, 타깃 소프트 업데이트 `τ = 0.005`, 배치 크기 `256`, 엔트로피 계수 자동 조정(`auto_0.1`), 초기 무작위 탐색 `5,000 steps`, 스텝당 `1회` 그래디언트 업데이트, **리플레이 버퍼 크기 `1,000,000`** 을 적용하였다.
-- **3-모드 학습 리셋 래퍼 (`SuccessStateReplay`)**: 접힌 자세에서만 시작하면 무작위 탐색으로 좁은 그리퍼 사이에 큐브를 넣고 닫는 사건이 극히 드물어 초기 학습에서 `780,000 steps` 동안 파지 성공이 **0회**에 머무는 병목이 발생했다. 이를 해결하기 위해 학습 시에만 세 가지 리셋 분포를 혼합하였다(공식 평가 및 시드 지정 리셋에서는 100% 일반 접힌 자세 시작):
-  1. **개방 준비 자세 시작 (`ready_probability = 0.30`)**: `ready_start()`가 에피소드 시작 전 내장 접근 제어로 그리퍼를 완전히 연 채(`>= 1.40 rad`) 무작위 기울기 `20°~30°`, 고정 핑거 간격 `>= 10 mm`, 보드 비접촉 위치에 손끝을 가져다 놓은 뒤 타이머와 보상 상태를 초기화해 새 에피소드를 시작한다(내장 접근 트랜지션은 리플레이 버퍼에 절대 기록하지 않음). 정책은 첫 스텝부터 닫기·파지 확인·상승을 직접 경험한다.
-  2. **자력 도달 중간 단계 복원 (`restore_probability = 0.48`, 나머지 중 샘플링)**: 정책이 스스로 도달한 `phase 2`(리프트 완료·운반 시작), `phase 3`(목표 상공 도착·하강 시작), `phase 4`(보드 착지·해제 시작)의 MuJoCo 적분 상태(`mjSTATE_INTEGRATION`)와 보상 이력을 단계별 최대 `120개` 캐시에 저장하고 복원하여 후반 정밀 하강·해제·후퇴 학습 밀도를 높였다.
-  3. **일반 접힌 자세 시작 (`normal`)**: `FOLDED` 자세에서 전 과정을 수행하여 전 구간 연결성을 학습한다.
-
----
-
-### 2.5 Sim-to-Real 대응: 서보·카메라 도메인 랜덤화 및 실물 미세 보정
-
-시뮬레이션에서 학습한 정책을 실물 재학습 없이 Jetson + SO-101에 직결하기 위해 **① 시뮬레이터를 실물 하드웨어에 맞추는 방향(`realism.py`, `top_camera.py`)** 과 **② 실물 구동기·관측기를 학습 계약에 맞추는 방향(`arm_driver.py`, `real_arm_calibration.yaml`)** 의 양방향 정합을 수행하였다.
-
-1. **실물 주행 로그 피팅 기반 서보 동역학 랜덤화 (`realism.py`, `config.yaml`)**:
-   - 기본 MuJoCo 모델(`robot.xml`)의 `sts3215` 액추에이터는 `kp = 998.22 N·m/rad`, 최대 토크 `2.94 N·m`로 사실상 강체 위치 추종을 수행한다. 그러나 실제 실험실 SO-101에서 5회 정책 주행 로그(각 초기 60스텝)의 명령 대 실측 궤적을 `sim_compare.py`로 피팅한 결과, 실물 서보는 **`kp ≈ 11.53 ~ 17.09 N·m/rad`의 연성 스프링-댐퍼 루프**처럼 동작하며 카메라·추론·시리얼 버스를 합쳐 약 **`74 ms`의 명령 반영 지연**과 중력 처짐(sag)이 존재함을 확인하였다.
-   - 이를 반영하여 `config.yaml`에 관절별 피팅값(`shoulder_pan kp=12.8`, `shoulder_lift kp=17.09`, `elbow_flex kp=11.53`, `wrist_flex kp=12.21`, `kv=1.0`, 마찰 `0.089~0.398`, 최대 토크 `1.935~2.318 N·m`)을 입력하고, 매 에피소드마다 로그 균등 분포 `scale_range = [0.7, 1.4]` 배율과 명령 지연 `delay_s ∈ [0.05, 0.10] s`, `100 Hz` 드라이버 램프(`ramp_s = 0.05 s`) 및 속도 제한(`[1, 1, 1, 1.5, 2] rad/s`), 실물 그리퍼 최대 개방 한계(`jaw_max_rad = 1.5957 rad`)를 무작위 적용하였다.
-2. **비정방 카메라 기하·가림·지연 일치 (`top_camera.py`, `camera.yaml`)**:
-   - 실물 CSI 카메라는 `16:9` 비율인 `1920×1080` 영상을 캡처한 뒤 YOLO 입력 규격인 `4:3` 비율 `640×480`으로 스트레칭(`x/3`, `y/2.25`)하므로 픽셀이 정사각형이 아니다. 시뮬레이션도 `camera.yaml` 호모그래피로부터 역추정한 실제 카메라 위치 `(0.2889, 0.0885, 0.9781) m`, `fovy = 32.12°`에서 `640×360`으로 렌더링한 뒤 `640×480`으로 동일하게 스트레칭하여 기준점 재투영 오차를 **`0.5 px` 이내**로 일치시켰다.
-   - 또한 MuJoCo 세그멘테이션 마스크로 로봇팔에 가려지지 않고 실제 보이는 큐브 픽셀만 추출해 OBB를 피팅하고, 비가림 면적 대비 가시 비율이 `MIN_VISIBLE_FRACTION = 40%` 미만이면 미검출(`None`)을 반환해 YOLO의 가림 탈락과 큐브 높이에 따른 원근 오차(바닥 `1~2 mm`, 공중 `5~7 mm`), 카메라 프레임 지연(`[0, 100, 200, 200, 300] ms` 샘플링, 200 ms 확률 40%), 가우시안 측정 노이즈(`σ = 0.5 mm`)를 학습 중 그대로 겪게 하였다.
-3. **실물 하드웨어 캘리브레이션 및 관측 전용 보정 (`real_arm_calibration.yaml`)**:
-   - `joints.yaml`의 기본 `zero_offset_rad`는 `0`으로 두어 중복 보정을 차단하고(`calibrated_limits` 검증), 기체별 실측 엔코더 영점 오프셋 `joint_offset_rad = [0.03005, -0.08240, 0.08902, 0.01489, 0.00586, -0.18005] rad`를 드라이버 초기화 시 단일 적용한다.
-   - 실물 작업시 발생하는 미세 기하·처짐 편차를 보완하기 위해 **IK와 안전 가드용 실제 FK는 전혀 변형하지 않고 오직 Actor 신경망 입력 관측값에만** 세 가지 단계별 보정을 주입하였다(`policy_node.py` L686-697):
-     - 첫 파지 전 접근 단계: `tip_dx_mm = -5.0 mm` (정책이 손끝 X를 실제보다 5 mm 뒤로 인식하여 큐브 쪽으로 5 mm 더 깊숙이 진입해 확실한 파지 유도) 및 `cube_deadband_mm = 1.0 mm` (YOLO 정지 노이즈 억제).
-     - 파지 유지 중: `held_jaw_bias_rad = +0.038 rad` (실물 그리퍼 패드 압축 시 각도가 시뮬레이션보다 약간 더 작게 읽히는 편차를 보정해 정책이 파지 상실로 오판하지 않도록 유지).
-     - 첫 파지 확정 이후 종료까지: `goal_dx_mm = -10.0 mm` (목표 중심 `(0.390, 0.000) m`로 팔을 길게 뻗을 때 중력 처짐과 원근 투영으로 인해 목표보다 앞쪽/바깥쪽에 놓이던 현상을 보정하여 정책 목표 X를 `380.0 mm`로 당김; 해제 도중 재파지를 막기 위해 해제 완료 시점까지 동일 오프셋 고정).
+**커리큘럼 리셋 래퍼와 SAC 학습 설정 (`curriculum.py`, `config.yaml`, `train.py`)**:
+- **SAC 하이퍼파라미터**: Stable-Baselines3의 기본 `SAC("MlpPolicy")`를 그대로 사용했고, 은닉층 `[128, 128]`, 학습률 `0.0003`, 할인율 `γ = 0.99`, `τ = 0.005`, 배치 크기 `256`, 자동 엔트로피 계수(`auto_0.1`), 초기 랜덤 탐색 `5,000 steps`, 스텝당 `1회` 업데이트로 설정했다. 리플레이 버퍼 크기는 후반 학습 붕괴를 막기 위해 **`1,000,000`** 으로 크게 잡았다.
+- **3가지 시작 방식을 섞은 커리큘럼 (`SuccessStateReplay`)**: 처음에 접힌 자세(`FOLDED`)에서만 에피소드를 시작하게 했더니, 무작위 움직임만으로 좁은 그리퍼 사이에 큐브를 넣고 닫을 확률이 너무 낮아서 `780,000 steps`를 돌리는 동안 파지를 **단 한 번도 성공하지 못하는** 문제가 있었다. 이를 해결하려고 학습할 때만 아래 세 가지 시작 상태를 섞어서 리셋했다(평가할 때는 이 래퍼를 쓰지 않고 100% 접힌 자세에서만 시작한다).
+  1. **열린 그리퍼 준비 자세에서 시작 (`ready_probability = 0.30`)**: 에피소드가 시작되기 전에 내장된 접근 동작(`ready_start()`)으로 그리퍼를 활짝 연 채(`>= 1.40 rad`) `20°~30°` 기울기로 큐브 주변에 손가락을 가져다 놓은 뒤, 시간과 보상을 0으로 초기화하고 에피소드를 시작한다(준비 자세로 가는 과정은 리플레이 버퍼에 넣지 않고 큐브를 건드리지도 않는다). 덕분에 정책이 학습 초반부터 그리퍼를 닫아 큐브를 집고 들어 올리는 경험을 바로 쌓을 수 있었다.
+  2. **정책이 직접 도달한 중간 단계에서 시작 (`restore_probability = 0.48`)**: 정책이 스스로 성공했던 운반 시작(`phase 2`), 하강 시작(`phase 3`), 해제 시작(`phase 4`) 순간의 MuJoCo 물리 상태(`mjSTATE_INTEGRATION`)를 단계별 최대 `120개`까지 저장해 두었다가 불러와서, 뒤쪽의 정밀한 내려놓기와 손 떼기 동작을 더 자주 연습하게 했다.
+  3. **기본 접힌 자세에서 시작 (`normal`)**: 나머지 에피소드는 원래 시작 자세인 `FOLDED`에서 출발해 처음부터 끝까지 이어서 수행하는 법을 학습한다.
 
 ---
 
-## 3. 시뮬레이션 실험 결과 및 종료 원인 분석
+### 2.5 Sim-to-Real 대응: 서보·카메라 현실화 및 실물 보정
 
-### 3.1 시뮬레이션 평가 체계 및 로그 기록 구조
+시뮬레이션에서 학습한 정책을 실물 로봇에서 별도 재학습 없이 바로 돌리기 위해, **시뮬레이터의 물리·카메라 특성을 실제 로봇과 비슷하게 맞추는 작업(`realism.py`, `top_camera.py`)** 과 **실물 로봇의 기구적 오차를 보정하는 작업(`arm_driver.py`, `real_arm_calibration.yaml`)** 을 함께 진행했다.
 
-시뮬레이션 성능 검증은 `week12_sac/evaluate.py`에 의해 두 가지 모드로 수행된다.
-1. **시나리오 층화 평가 (`evaluate_model`)**: `config.yaml`의 `evaluation.seed = 12000`을 기준으로 시작 Y 좌표와 목표 Y 좌표(`0.000 m`)의 편차 `Δy = -cube_y`에 따라 **`straight` (`|Δy| <= 25 mm`, 34회)**, **`diagonal_left` (`Δy > 25 mm`, 즉 우측 `Y < -25 mm`에서 좌상향 운반, 33회)**, **`diagonal_right` (`Δy < -25 mm`, 즉 좌측 `Y > +25 mm`에서 우상향 운반, 33회)** 의 총 **100회** 결정론적(`deterministic=True`) 에피소드를 평가하여 방향별 편향을 검증한다.
-2. **과제 공식 10회 시험 (`evaluate_official`, `--official --video`)**: 과제 안내서 1.4절 규정에 따라 **Seed `0`~`9` 고정 10회**를 시나리오 필터링이나 커리큘럼 중간 리셋 없이 순수 `FOLDED` 자세에서 30초(300스텝) 한도로 연속 시험한다.
-   - **제출 영상 포맷**: 회차 내부 무편집·원배속(`10 fps`, `DT = 0.1 s`와 1:1 실시간 대응)으로 좌측에 `top_view` 검출·영역 오버레이 화면(`640×480`), 우측에 대각선 3D `evaluation` 카메라 화면(`640×480`)을 병합한 `1280×480` 단일 `simulation.mp4`를 생성한다. 상단에 `Trial k/10 | Seed s | t=...s`와 종료 판정을 실시간 표시하며, 영상 마지막 5초(50프레임)에 10회 각각의 성공 여부·경과 시간·종료 원인과 전체 성공률 요약 프레임을 자동 삽입한다.
-   - **기록 컬럼 포맷 (`Env.result` → `evaluation_episodes.csv`)**: `seed`, `start_x`, `start_y`, `start_yaw`, `success`, `reason`, `seconds`, `grasp`, `lifted`, `carried`, `height_mm`, `final_x`, `final_y`, `inside`, `supported`, `released`, `hold_s`, `grasp_quality`, `stages`, `return`, `steps` 총 21개 지표를 회차별로 기록한다.
+1. **실물 로봇 주행 로그를 반영한 서보 모델링 (`realism.py`, `config.yaml`)**
+   - 원래 제공된 MuJoCo 모델(`robot.xml`)의 `sts3215` 모터는 위치 게인이 `kp = 998.22 N·m/rad`, 최대 토크가 `2.94 N·m`로 되어 있어서 명령을 내리면 거의 오차 없이 딱딱하게 따라간다. 하지만 실험실의 SO-101 로봇팔에서 실제로 정책을 5번 돌려 본 로그(초반 60스텝)를 `sim_compare.py`로 시뮬레이터와 비교해 맞춰 보니, 실제 서보는 **`kp ≈ 11.53 ~ 17.09 N·m/rad` 정도의 훨씬 무른 스프링처럼 움직였고** 카메라·추론·통신을 합쳐 약 **`74 ms` 정도의 반응 지연**과 중력 처짐이 있었다.
+   - 그래서 `config.yaml`에 실측으로 피팅한 관절별 값(`shoulder_pan kp=12.8`, `shoulder_lift kp=17.09`, `elbow_flex kp=11.53`, `wrist_flex kp=12.21`, `kv=1.0`, 마찰 `0.089~0.398`, 최대 토크 `1.935~2.318 N·m`)을 넣고, 매 에피소드마다 `[0.7, 1.4]` 배 범위에서 랜덤하게 스케일을 바꾸며 명령 지연도 `0.05 ~ 0.10 s` 사이에서 뽑아 쓰도록 했다. 또한 실물 그리퍼의 최대 열림 한계(`jaw_max_rad = 1.5957 rad`)와 속도 제한도 똑같이 걸어 어떤 모터 컨디션에서도 정책이 버틸 수 있게 학습시켰다.
+2. **카메라 화면 비율, 가림 현상, 지연 시간 맞추기 (`top_camera.py`, `camera.yaml`)**
+   - 실제 Jetson의 CSI 카메라는 `16:9` 비율인 `1920×1080`으로 영상을 찍은 뒤 YOLO 입력 크기인 `4:3` 비율 `640×480`으로 줄여서 쓰기 때문에 가로세로 픽셀 비율이 정사각형이 아니다(`x/3`, `y/2.25`). 이 왜곡까지 똑같이 맞추려고 시뮬레이션의 `top_view` 카메라도 `camera.yaml`에서 역산한 실제 카메라 위치 `(0.2889, 0.0885, 0.9781) m`, `fovy = 32.12°`에 두고 `640×360`으로 렌더링한 뒤 `640×480`으로 늘려서 썼다. 이렇게 맞추니 보정 기준점 4개와 빨간 점 위치가 실제 사진과 **`0.5 px` 이내**로 일치했다.
+   - 또한 학습할 때도 큐브의 진짜 좌표를 그냥 주지 않고, MuJoCo 세그멘테이션 화면에서 로봇팔에 안 가려지고 실제로 보이는 큐브 픽셀만 뽑아 회전 박스를 만든 뒤 실물과 똑같은 `detection_from_corners()` 함수로 XY를 구했다. 팔에 가려 보이는 면적이 `40%`(`MIN_VISIBLE_FRACTION`) 미만이면 미검출(`None`)로 처리했고, 큐브 높이에 따른 원근 오차(바닥 `1~2 mm`, 들어 올렸을 때 `5~7 mm`), 카메라 지연(`[0, 100, 200, 200, 300] ms`), 가우시안 노이즈(`0.5 mm`)까지 학습 과정에서 미리 겪게 했다.
+3. **실물 로봇 영점 및 관측 오프셋 보정 (`real_arm_calibration.yaml`)**
+   - `joints.yaml`의 기본 `zero_offset_rad`는 `0`으로 유지해 중복 보정을 막고, 우리 조 로봇팔에서 직접 측정한 6축 영점 오프셋 `joint_offset_rad = [0.03005, -0.08240, 0.08902, 0.01489, 0.00586, -0.18005] rad`를 드라이버 시작 시 한 번만 적용했다.
+   - 여기에 더해 실제 로봇을 돌려보며 확인된 미세한 위치 차이를 잡기 위해, **역기구학(IK)이나 바닥 안전 검사용 실제 FK 값은 건드리지 않고 정책 네트워크에 들어가는 관측값에만** 단계별 보정값을 넣었다(`policy_node.py` L686-697).
+     - 첫 파지 전 접근 구간: `tip_dx_mm = -5.0 mm` (정책이 손끝 X 위치를 실제보다 5 mm 뒤로 알고 있게 해서 큐브 쪽으로 5 mm 더 깊숙이 들어가 확실히 집게 함), `cube_deadband_mm = 1.0 mm` (YOLO 좌표 떨림 무시).
+     - 큐브를 잡고 있는 동안: `held_jaw_bias_rad = +0.038 rad` (실물 그리퍼 고무 패드가 눌리면서 시뮬레이션보다 각도가 조금 더 작게 읽히는 차이를 보정해 놓친 것으로 착각하지 않게 함).
+     - 첫 파지 이후 끝날 때까지: `goal_dx_mm = -10.0 mm` (목표 지점인 `X = 0.390 m`까지 팔을 멀리 뻗으면 중력 처짐과 원근 오차 때문에 목표 칸보다 약간 앞쪽 바깥에 내려놓는 경향이 있어서, 정책이 보는 목표 X만 `380.0 mm`로 10 mm 당겨 정중앙에 놓이게 함. 손을 떼는 도중 목표가 바뀌어 다시 잡으려 하지 않도록 회차 끝까지 유지).
 
-### 3.2 단계별 종료 원인(`timeout_<phase>`) 분류 및 보조 정량 검증
+---
 
-`reward.py`의 `phase_of(e)`와 `transition_reward()`는 에피소드가 `15,000` 물리 서브스텝(`30.0 s`) 내에 성공하지 못할 경우 마지막 물리 상태의 작업 단계에 따라 종료 원인을 6가지로 세분화하여 기록한다. 이를 통해 단순 성공/실패 이분법을 넘어 어느 물리 전이에서 병목이 발생했는지 정밀 진단할 수 있다.
+## 3. 시뮬레이션 실험 구조 및 종료 원인 분석
 
-| 종료 코드 (`reason`) | 최종 단계 (`phase`) | 물리적 판정 상태 (`reward.py`) | 주요 발생 메커니즘 및 원인 분석 |
+### 3.1 시뮬레이션 평가 방식 및 로그 기록 구조
+
+학습된 정책의 시뮬레이션 평가는 `week12_sac/evaluate.py`에서 두 가지 방식으로 진행했다.
+1. **배치 방향별 100회 평가 (`evaluate_model`)**: 큐브 시작 위치에 따라 난이도가 달라지지 않는지 확인하기 위해 `evaluation.seed = 12000`부터 시작 Y 좌표와 목표 Y 좌표(`0.000 m`)의 차이 `Δy = -cube_y`를 기준으로 세 구간으로 나누어 총 **100회** 평가한다. 중앙 부근에서 직선으로 미는 **`straight` (`abs(Δy) <= 25 mm`, 34회)**, 오른쪽에서 왼쪽 대각선으로 옮기는 **`diagonal_left` (`Δy > 25 mm`, 33회)**, 왼쪽에서 오른쪽 대각선으로 옮기는 **`diagonal_right` (`Δy < -25 mm`, 33회)** 로 나누어 결정론적 행동(`deterministic=True`)의 평균 성공률과 이동 거리를 확인한다.
+2. **과제 제출용 공식 10회 시험 (`evaluate_official`, `--official --video`)**: 과제 안내서 1.4절 기준에 맞춰 **Seed `0`~`9` 고정 10회**를 방향 구분이나 커리큘럼 리셋 없이 항상 접힌 자세(`FOLDED`)에서 30초(300스텝) 제한으로 연속 실행한다.
+   - **제출 영상 구성**: 회차 중간 편집이나 배속 없이 실제 시간과 똑같은 `10 fps`(`DT = 0.1 s`)로 녹화하며, 왼쪽에는 상단 카메라 검출 화면(`640×480`), 오른쪽에는 전체 동작이 잘 보이는 대각선 3D `evaluation` 카메라 화면(`640×480`)을 붙인 `1280×480` 해상도의 `simulation.mp4` 파일 하나로 저장한다. 화면 상단에 회차 번호, Seed, 경과 시간(`t=...s`)과 성공·실패 결과를 띄우고, 영상 마지막 5초(50프레임)에는 10회 각각의 결과와 전체 성공률 요약 화면이 자동으로 나온다. (저장소의 `media/mujoco-seed12.mp4`와 `media/real-arm.mp4`에 시뮬레이션 및 실물 동작 시연 영상을 함께 정리해 두었다.)
+   - **회차별 로그 저장 항목 (`Env.result` → `evaluation_episodes.csv`)**: `seed`, `start_x`, `start_y`, `start_yaw`, `success`, `reason`, `seconds`, `grasp`, `lifted`, `carried`, `height_mm`, `final_x`, `final_y`, `inside`, `supported`, `released`, `hold_s`, `grasp_quality`, `stages`, `return`, `steps`까지 총 21개 항목을 CSV로 저장해 실패 원인을 바로 추적할 수 있게 했다.
+
+### 3.2 단계별 종료 원인(`timeout_<phase>`) 분류 및 실패 분석
+
+`reward.py`의 `phase_of(e)`와 `transition_reward()`에서는 에피소드가 30초(`15,000` 물리 스텝) 안에 끝나지 못했을 때 단순히 시간 초과라고만 적지 않고, 종료 시점에 로봇이 어느 단계에 머물러 있었는지에 따라 원인을 6가지로 나누어 기록한다. 학습 중간에 모델의 약점을 찾고 보상을 수정할 때 이 분류를 주로 활용했다.
+
+| 종료 코드 (`reason`) | 최종 단계 (`phase`) | 코드상 판정 상태 (`reward.py`) | 주로 발생하는 상황 및 원인 분석 |
 | :--- | :---: | :--- | :--- |
-| `success` | `6 (done)` | `released == True` 후 목표 내부 바닥 지지·비접촉·정지 `2.0 s` 도달 | 전 단계 정상 완수 (30초 이내 2초 안정 유지까지 완료하여 조기 종료) |
-| `timeout_approach` | `0 (approach)` | `held == False` 및 `released == False` 상태에서 30초 경과 | 초기 파지 실패 후 재시도 지연, 대각선 회전 큐브 모서리 슬립으로 인한 반복 파지 탈락, 또는 하강 중 공중 낙하(`lost_time >= 0.05 s`)로 `held`가 풀려 접근 단계로 복귀한 뒤 시간 부족 |
-| `timeout_lift` | `1 (lift)` | `held == True`이나 `lift` 마일스톤(`h >= 10 mm`) 미달성 | 큐브의 윗부분만 얕게 잡혀 리프트 중 미끄러지거나 연성 서보 스케일이 하한(`0.7×`)에 걸려 `10 mm` 상승 지연 |
-| `timeout_carry` | `2 (carry)` | `lift` 달성 후 목표 상공 도착(`d <= 8 mm`, `h >= 10 mm`) 미달성 | 최대 신장 영역(`X = 0.390 m`) 부근에서 관절 한계/속도 제한 또는 높은 카메라 지연(`300 ms`)으로 목표 중심 수렴 지연 |
-| `timeout_lower` | `3 (lower)` | `arrive` 달성 후 목표 내부 안착(`h <= 5 mm`, `inside`, `carried_in`) 미달성 | 목표 상공에는 도달했으나 큐브가 `45°` 근처로 회전되어 8개 꼭짓점 중 일부가 `50×50 mm` 경계를 살짝 벗어나(`inside == False`) 안착 판정이 보류됨 |
-| `timeout_release` | `4 (release)` | `lower` 달성 후 완전 해제(`jaw >= 0.50 rad`, 비접촉, 표류 `<= 10 mm`) 미달성 | 보드에 내려놓았으나 그리퍼 개방 지연, 또는 개방 순간 손가락 끝이 큐브를 스쳐 `10 mm` 이상 밀어냄(`RELEASE_DRIFT` 초과) |
-| `timeout_retreat` | `5 (retreat)` | `released == True` 도달 후 30초 종료 시점까지 `2.0 s` 정지 미완 | `28.0 s` 이후에 해제가 완료되어 물리 시간 상한 `30.0 s`까지 잔여 시간이 `2.0 s`에 못 미친 경우, 또는 후퇴 중 미세 재접촉으로 `stable_time`이 리셋된 경우 |
+| `success` | `6 (done)` | `released == True` 이후 목표 내부 바닥 지지·비접촉·정지 `2.0 s` 달성 | 모든 조건을 충족해 30초 이내에 정상 종료된 경우 |
+| `timeout_approach` | `0 (approach)` | 큐브를 쥐지 못한 상태(`held == False`, `released == False`)에서 30초 경과 | 처음 집기에 실패한 뒤 재시도가 늦어지거나, 대각선으로 돌아간 큐브 모서리가 미끄러져 반복해서 놓친 경우, 혹은 내려놓다가 공중에서 떨어뜨려(`lost_time >= 0.05 s`) 다시 접근 단계로 돌아간 뒤 시간이 부족한 경우 |
+| `timeout_lift` | `1 (lift)` | 큐브를 잡았으나(`held == True`) 높이 `10 mm` 리프트에 도달하지 못함 | 큐브 윗부분만 얕게 집혀 들어 올리다 미끄러지거나, 랜덤화된 서보 게인이 낮은 값(`0.7배`)으로 뽑혀 `10 mm`까지 드는 데 시간이 오래 걸린 경우 |
+| `timeout_carry` | `2 (carry)` | `10 mm` 이상 들었으나 목표 중심 반경 `8 mm` 상공에 도착하지 못함 | 목표 지점(`X = 0.390 m`)이 팔을 꽤 멀리 뻗어야 하는 위치라 관절 속도 제한이나 긴 카메라 지연(`300 ms`)이 겹치며 수렴이 늦어진 경우 |
+| `timeout_lower` | `3 (lower)` | 목표 위에는 도착했으나 목표 영역 안 안착(`h <= 5 mm`, `inside`) 미달성 | 목표 위치까지 내려왔지만 큐브가 `45°` 근처로 돌아가 있어서 8개 꼭짓점 중 모서리 끝이 `50×50 mm` 정사각형 밖으로 살짝 삐져나와(`inside == False`) 안착 인정을 못 받은 경우 |
+| `timeout_release` | `4 (release)` | 바닥 근처까지 내렸으나 완전 해제(`jaw >= 0.50 rad`, 비접촉) 미달성 | 판 위에 내려놓은 뒤 그리퍼를 너무 늦게 열거나, 여는 순간 손가락 끝이 큐브를 건드려 놓은 자리에서 `10 mm`(`RELEASE_DRIFT`) 넘게 밀려난 경우 |
+| `timeout_retreat` | `5 (retreat)` | 손을 떼는 데까지는 성공(`released == True`)했으나 `2.0 s` 정지 시간 부족 | `28.0 s`가 넘어서야 그리퍼를 다 열어서 30초 제한 시간까지 남은 시간이 2초가 안 되거나, 뒤로 물러나다가 큐브를 살짝 스쳐 2초 카운트가 다시 0으로 초기화된 경우 |
 
 ---
 
-## 4. 비교실험: 기본 방법 vs 개선 방법
+## 4. 비교실험 - 기본 방법 vs 개선 방법
 
-과제 평가 기준(2.3절 비교실험)에 따라 동일한 환경·시드 조건에서 **기본 방법(Baseline)** 과 **개선 방법(Proposed V5)** 을 대조하고 최종 채택 근거를 정리하였다.
+프로젝트를 진행하면서 초기 기본 방식으로는 학습이 안 되거나 실제 로봇에서 문제가 생겼던 부분들을 개선했고, 과제 평가 기준(2.3절 비교실험)에 맞춰 **같은 조건에서 기본 방법과 개선 방법을 비교**해 최종 V5 구성을 선택했다.
 
-### 4.1 파지 기울기 제어 및 보상 비교 (상단 수직 접근 vs 20°~30° 저각도 파지)
+### 4.1 파지 각도 제어 비교 (위에서 수직으로 잡기 vs 20°~30° 기울여 잡기)
 
-- **비교 조건**: `TermProject_12_SAC/practice.md` 7.2절에 기록된 동일 시뮬레이션 조건(`realism: enabled: true`, Seed `2~4`, 에피소드 상한 `300 steps`)에서 파지 기울기 및 접근 방식에 따른 에피소드 누적 보상과 상단 카메라 가시성을 비교하였다.
-- **기본 방법**: 그리퍼 기울기 제어 없이 위에서 수직에 가깝게(`pitch ≈ 70°`) 내려찍어 잡거나, 개방 웨이포인트 없이 닫은 채 접근/대기하는 방식.
-- **개선 방법 (V5)**: 5번째 행동 채널 `a[4]`(`±5°/step`)로 기울기를 직접 제어하고, `pitch_potential`(`20°~30°` 최고점)과 파지 품질 계수 `q = q_open × q_pitch × q_vis`, `10 mm` 고정 핑거 개방 접근(`ready_at_gap`)을 결합한 방식.
+- **비교 조건**: `TermProject_12_SAC/practice.md` 7.2절에 정리된 것과 동일한 시뮬레이션 환경(`realism: enabled: true`, Seed `2~4`, 최대 `300 steps`)에서 그리퍼가 큐브에 다가가는 각도와 개폐 동작에 따라 상단 카메라에 큐브가 얼마나 잘 보이는지, 그리고 총보상이 어떻게 달라지는지 비교했다.
+- **기본 방법**: 그리퍼 기울기를 따로 조절하지 않고 위에서 수직에 가깝게(`pitch ≈ 70°`) 내려와 잡거나, 그리퍼를 미리 열지 않고 접근하는 방식.
+- **개선 방법 (V5)**: 5번째 행동 `a[4]`(`±5°/step`)로 손목 기울기를 직접 조절하게 하고, `20°~30°` 기울기 잠재 보상(`pitch_potential`)과 가시성·각도 품질 계수 `q`, 그리고 `10 mm` 여유 간격을 두고 미리 열어서 접근하는 규칙(`ready_at_gap`)을 함께 적용한 방식.
 
-| 비교 프로파일 (동일 조건: `realism=True`, Seed 2~4, 300 steps) | 상단 카메라 큐브 가시율 (`visible_fraction`) | 에피소드 총보상 범위 (저장소 문서 기록치) | 성공 및 제어 특성 분석 |
+| 비교 동작 (동일 조건: `realism=True`, Seed 2~4, 300 steps) | 상단 카메라 큐브 가시율 (`visible_fraction`) | 에피소드 총보상 범위 | 동작 결과 및 비교 분석 |
 | :--- | :---: | :---: | :--- |
-| **수직 하향 파지 (`pitch ≈ 70°`, 기본 상단 접근)** | `< 40%` 빈번 (손목·그리퍼 가림으로 미검출 발생) | **`-129 ~ +50`** | 파지 직전 카메라 검출 상실(`detected=0`)로 미세 위치 오차 보정 불가, 파지 품질 `q_pitch=0.1`·`q_vis=0.1` 페널티 및 헛스윙 다발 |
-| **중간 경사 파지 (`pitch ≈ 40°`)** | `~ 95%` (부분 노출 유지) | **`+74 ~ +78`** | 작업 성공은 가능하나 `30°` 초과 구간에서 `pitch_quality` 감쇠로 최적 자세 대비 보상 감소 |
-| **접근 중 여닫기 5회 반복 후 `25°` 파지** | `>= 95%` | **`+81 ~ +99`** | 조기 닫힘·재개방 감점(`FAR_CLOSE_COST = -0.5`, `FAR_REOPEN_COST = -0.5`)에 의해 동일 시드 정석 동작 대비 약 **7점 감점** (개폐 순환 억제 확인) |
-| **닫힌 그리퍼로 접근 / 근처에서 열린 채 대기** | `>= 95%` | **`-125 ~ -139` / `-5 ~ -119`** | 큐브 밀침 감점(`-60/m`) 및 시간·개방 부족 잠재값 손실로 로컬 미니멈 회피 확인 |
-| **개선 방법: `25°` 저각도 개방 접근 파지 (최종 채택)** | **`>= 95%` (전 구간 상시 관측)** | **`+89 ~ +99`** | 바닥 간섭(`0°~10°`에서 발생) 없이 모든 배치 위치(`X ∈ [0.27, 0.33] m`)에서 도달 가능하며 카메라 시야와 최고 보상을 동시에 달성 |
+| **위에서 수직으로 잡기 (`pitch ≈ 70°`, 기본 방식)** | `< 40%` 자주 발생 (손목 모터에 가려 미검출) | **`-129 ~ +50`** | 잡기 직전에 카메라에서 큐브가 사라져(`detected=0`) 위치 보정이 안 되고 헛스윙이 잦음. 성공하더라도 품질 계수(`q_pitch=0.1`, `q_vis=0.1`) 때문에 보상이 크게 낮음 |
+| **중간 각도로 잡기 (`pitch ≈ 40°`)** | `~ 95%` 유지 | **`+74 ~ +78`** | 큐브는 보이지만 `30°`를 넘어가면서 기울기 품질 점수가 줄어들어 `25°` 자세보다 총보상이 낮음 |
+| **다가가면서 그리퍼를 5번 여닫은 뒤 `25°`로 잡기** | `>= 95%` | **`+81 ~ +99`** | 일찍 닫고 다시 여는 감점(`-0.5`씩) 때문에 같은 시드에서 한 번만 열고 잡는 동작보다 **약 7점 낮게** 나옴 (불필요한 개폐 반복 억제 확인) |
+| **닫은 채로 다가가기 / 큐브 옆에서 연 채로 가만히 있기** | `>= 95%` | **`-125 ~ -139` / `-5 ~ -119`** | 큐브를 밀치는 감점(`-60/m`)과 시간 비용 때문에 그리퍼를 안 열거나 잡기를 포기하고 버티는 행동이 손해가 됨을 확인 |
+| **개선 방법: 미리 열고 `25°` 저각도로 접근해 잡기 (최종 선택)** | **`>= 95%` (접근 내내 잘 보임)** | **`+89 ~ +99`** | 바닥에 손가락이 걸리는 `0°~10°` 구간을 피하면서도 모든 시작 위치(`X 0.27~0.33 m`)에서 안정적으로 카메라 시야와 가장 높은 보상을 얻음 |
 
-### 4.2 탐색 커리큘럼 및 리플레이 버퍼 크기 비교 (정책 붕괴 방지 검증)
+### 4.2 초기 탐색 방식 및 리플레이 버퍼 크기 비교
 
-강화학습 훈련 과정에서 확인된 두 가지 결정적 학습 실패 현상(초기 파지 탐색 실패, 중반 이후 치명적 망각)에 대한 기본 설정 대 개선 설정 비교 결과는 다음과 같다(`config.yaml` L29-31, `TermProject_12_SAC/practice.md` 6절 근거).
+강화학습을 돌리면서 가장 크게 막혔던 두 가지 문제(초반에 아예 집지를 못하는 문제, 학습 중반 이후 잘하던 정책이 갑자기 망가지는 문제)에 대해 설정 변경 전후를 비교한 결과다(`config.yaml` L29-31, `TermProject_12_SAC/practice.md` 6절).
 
-| 비교 항목 | 기본 방법 (Baseline) | 개선 방법 (Proposed V5) | 동일 환경 학습 결과 비교 및 최종 선택 근거 |
+| 비교 항목 | 기본 방법 (초기 설정) | 개선 방법 (최종 V5 설정) | 동일 환경 비교 결과 및 선택 이유 |
 | :--- | :--- | :--- | :--- |
-| **초기 상태 분포 (Curriculum)** | `FOLDED` 접힌 자세 단독 리셋 (`ready_probability = 0.0`) | **`ready_probability = 0.30`** (`20°~30°` 개방 정렬 시작) + **`restore_probability = 0.48`** (자력 도달 단계 2·3·4 복원) | 기본 방법은 그리퍼를 연 채 큐브 근처에서 머무는 로컬 미니멈에 빠져 **`780,000 steps` 동안 파지 성공 0회**에 정체됨. 개선 방법은 첫 스텝부터 닫기·조임 부하 확정을 경험시켜 **`1,710,000 steps` 최종 정책 수렴** 달성 (공식 평가 시에는 래퍼를 제거하여 공정성 보장). |
-| **리플레이 버퍼 용량 (`buffer_size`)** | 소형 버퍼 `100,000` 트랜지션 | **대형 버퍼 `1,000,000` 트랜지션** + `--resume` 시 **`20,000 steps` 무작위 웜업** | `buffer_size = 100,000`에서는 정책이 숙달된 후 최근 성공 에피소드만 버퍼를 덮어써 Critic이 초기 바닥 접촉·낙하 실패의 음(-)의 가치를 망각함. 그 결과 약 **`420,000 steps` 이후 검증 성공률이 `0.98 → 0.0`으로 완전 붕괴**함. 버퍼를 10배(`1,000,000`)로 확장해 초기 실패 경험을 보존함으로써 후반 붕괴를 해결함. |
+| **학습 시작 자세 구성 (Curriculum)** | 항상 접힌 자세(`FOLDED`)에서만 시작 (`ready_probability = 0.0`) | **열린 준비 자세 시작 `30%`** (`20°~30°`) + **중간 단계 복원 `48%`** (운반·하강·해제) | 기본 방식은 큐브 근처에서 그리퍼를 연 채 머물기만 하고 **`780,000 steps` 동안 파지를 0회 성공**하며 학습이 멈췄다. 개선 방식은 처음부터 닫아서 집는 상황을 자주 겪게 해 주어 **`1,710,000 steps` 최종 정책 수렴**까지 이어졌다(평가 시에는 공정하게 접힌 자세만 사용). |
+| **리플레이 버퍼 크기 (`buffer_size`)** | 작은 버퍼 `100,000` 스텝 | **큰 버퍼 `1,000,000` 스텝** + 이어하기(`--resume`) 시 **`20,000 steps` 랜덤 웜업** | 버퍼를 `100,000`으로 두었을 때는 정책이 어느 정도 성공하기 시작하자 최근의 성공 데이터만 버퍼에 남고 초반에 바닥을 박거나 떨어뜨렸던 실패 데이터가 밀려 나갔다. 그 결과 Critic이 위험한 행동의 감점을 잊어버려 **`~420,000 steps` 이후 성공률이 `0.98 → 0.0`으로 완전히 무너졌다.** 버퍼를 10배(`1,000,000`)로 늘려 전체 학습 구간의 실패 경험을 함께 유지함으로써 이 문제를 해결했다. |
 
-### 4.3 이상적 시뮬레이터 vs 실물 서보 피팅(`realism`) 및 보간 프로파일 비교
+### 4.3 이상적인 시뮬레이터 vs 실물 서보 피팅(`realism`) 및 보간 방식 비교
 
-| 비교 축 | 기본 방법 (초기 구현) | 개선 방법 (최종 배포 V5) | 비교 결과 및 최종 선택 근거 |
+| 비교 항목 | 기본 방법 (초기 구현) | 개선 방법 (최종 V5 배포) | 비교 결과 및 선택 이유 |
 | :--- | :--- | :--- | :--- |
-| **서보·센서 시뮬레이션 (`config.yaml` `realism`)** | `realism.enabled: false` (`kp=998.22`, 지연 `0 ms`, 그리퍼 무제한 개방) | **`realism.enabled: true`** (`kp=11.5~17.1 × [0.7, 1.4]`, 명령 지연 `50~100 ms`, 카메라 지연 `0~300 ms`, 노이즈 `0.5 mm`, `jaw_max=1.5957 rad`) | 이상적 시뮬레이터에서 학습한 정책은 실물 서보의 중력 처짐과 `~74 ms` 지연 앞에서 목표 높이에 못 미치거나 오버슈트 진동을 일으킴. 실물 로그 피팅 모델을 학습에 포함하고 리프트 기준을 `20~30 mm → 10 mm`로 현실화하여 실물 이식성 확보. |
-| **실물 5축 궤적 보간 (`arm_driver.py` `V5_ARM_RAMP`)** | `classic` (`50 ms` 선형 램프 후 `50 ms` 정지 대기) 및 `smooth` (`80 ms` 사다리꼴 속도, `10/60/10 ms`) | **`soft` (`arm_ramp_ms: 95`, 대칭 S-커브 가감속 `25/45/25 ms`, 저크 엣지 `5 ms`)** | `classic 50 ms`는 매 `100 ms` 정책 스텝마다 가속·정지를 반복해 서보 기어 백래시 충격과 진동을 유발함. `soft 95 ms`는 `80 ms` 모드와 동일한 유효 최고 속도(등가 전속 구간 `70 ms`)를 유지하면서도 **속도와 가속도를 모두 연속화**하여 실물 주행 시 기계적 떨림을 최소화함. |
+| **모터·센서 시뮬레이션 (`config.yaml` `realism`)** | `realism.enabled: false` (`kp=998.22` 강한 서보, 지연 `0 ms`, 그리퍼 열림 무제한) | **`realism.enabled: true`** (`kp=11.5~17.1 × [0.7, 1.4]`, 명령 지연 `50~100 ms`, 카메라 지연 `0~300 ms`, 노이즈 `0.5 mm`, 최대 열림 `1.5957 rad`) | 이상적인 환경에서 학습한 모델은 실제 로봇에 올렸을 때 서보가 중력으로 처지고 반응이 약 `74 ms` 늦는 것을 버티지 못해 목표 높이까지 못 들거나 크게 흔들렸다. 실물 주행 로그로 맞춘 서보 모델을 학습에 넣고 리프트 기준 높이도 `20~30 mm`에서 `10 mm`로 낮춰 실제 로봇에서도 안정적으로 동작하게 만들었다. |
+| **실물 팔 5축 보간 방식 (`arm_driver.py` `V5_ARM_RAMP`)** | `classic` (`50 ms` 직선 이동 후 `50 ms` 정지) 및 `smooth` (`80 ms` 사다리꼴 속도) | **`soft` (`arm_ramp_ms: 95`, `25/45/25 ms` 대칭 S-커브 가감속)** | `classic 50 ms` 방식은 `0.1 s`마다 급하게 움직였다 멈추기를 반복해서 기어 유격 충격과 팔 떨림이 컸다. `soft 95 ms` S-커브는 `80 ms` 방식과 최대 속도는 같게 유지하면서도 **속도와 가속도가 끊기지 않고 부드럽게 이어져** 실물 로봇의 떨림이 가장 적었다. |
 
-### 4.4 상단 비전 YOLO11n-OBB 파인튜닝 비교 (`cube_obb` vs `cube_obb2`)
+### 4.4 상단 카메라 YOLO11n-OBB 재학습 비교 (`cube_obb` vs `cube_obb2`)
 
-저장소 내 `TermProject_12_YOLO/training_results/`에 보존된 두 차례의 실제 Jetson GPU 파인튜닝 실험(`yolo11n-obb.pt` 사전학습 가중치, `imgsz=640`, `batch=4`, `patience=20`, `seed=7`, `degrees=3.0`, `mosaic=0.25` 동일 하이퍼파라미터) 결과를 비교하여 최종 비전 모델을 선정하였다.
+`TermProject_12_YOLO/training_results/`에 저장된 두 번의 Jetson GPU 파인튜닝 실험(`yolo11n-obb.pt` 기반, `imgsz=640`, `batch=4`, `patience=20`, `seed=7` 동일 조건) 로그를 비교해 최종 비전 가중치를 골랐다.
 
-| 실험명 (로그 출처) | 학습 에폭 (조기종료) | 최고 성능 에폭 | Precision (B) | Recall (B) | mAP50 (B) | mAP50-95 (B) | Val Box / Cls Loss | 분석 및 선택 근거 |
+| 실험 이름 (로그 파일) | 학습 에폭 (조기종료) | 최고 성능 에폭 | Precision (B) | Recall (B) | mAP50 (B) | mAP50-95 (B) | Val Box / Cls Loss | 결과 비교 및 최종 선택 이유 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **1차 `cube_obb`**<br>(`cube_obb/results.csv`) | 48 epochs<br>(`487.9 s`) | Epoch 28 | `0.9947` | `0.9694` | `0.9923` | `0.6951` | `1.1898` / `0.8448` | 검출률은 높으나 회전 박스 정밀도를 나타내는 `mAP50-95`가 `0.695`에 머물러 호모그래피 역투영 시 수 mm의 중심 편차 발생 가능 |
-| **2차 `cube_obb2` (최종)**<br>(`cube_obb2/results.csv`) | 34 epochs<br>(`545.7 s`) | **Epoch 14** | **`1.0000`** | **`1.0000`** | **`0.9950`** | **`0.7555`** | **`1.0770` / `0.7161`** | 전체 투영 범위 OBB 라벨 정제(`full_projected_cube_obb_v1`) 후 재학습하여 검증셋 **Precision·Recall 100%**, **`mAP50-95 +6.04%p` 향상** (`0.6951 → 0.7555`). 최고 체크포인트를 `vision_obb_best.pt`로 최종 채택 |
+| **1차 `cube_obb`**<br>(`cube_obb/results.csv`) | 48 epochs<br>(`487.9 s`) | Epoch 28 | `0.9947` | `0.9694` | `0.9923` | `0.6951` | `1.1898` / `0.8448` | 큐브를 찾는 것 자체(`mAP50`)는 잘 되지만, 박스가 얼마나 정확히 큐브에 딱 맞는지를 보여주는 `mAP50-95`가 `0.695` 수준이라 좌표 변환 시 몇 mm씩 오차가 생길 수 있었다. |
+| **2차 `cube_obb2` (최종)**<br>(`cube_obb2/results.csv`) | 34 epochs<br>(`545.7 s`) | **Epoch 14** | **`1.0000`** | **`1.0000`** | **`0.9950`** | **`0.7555`** | **`1.0770` / `0.7161`** | 큐브의 전체 투영 면적을 일관되게 감싸도록 라벨을 다시 다듬어 학습한 결과, 검증셋 **Precision·Recall 모두 1.000**을 찍었고 **`mAP50-95`도 `0.7555`로 `6.04%p` 올라갔다.** 이 모델(`Epoch 14` best)을 `vision_obb_best.pt`로 최종 적용했다. |
 
 ---
 
-## 5. 문제 해결 및 심층 분석 (Troubleshooting)
+## 5. 문제 해결 및 원인 분석 (트러블슈팅)
 
-### 5.1 [핵심 사례] 손목 하향 꺾임에 의한 상단 카메라 큐브 가림(Self-Occlusion) 해결
+### 5.1 손목이 아래로 꺾이면서 상단 카메라의 큐브를 가리는 문제 해결
 
-#### (1) 문제 현상 및 실패 메커니즘
-프로젝트 초기 학습 및 Jetson 실물 적용 단계에서는 로봇팔이 큐브를 집기 위해 접근할 때 **팔꿈치를 완만하게 편 채 손목(`wrist_flex`)을 아래쪽으로 깊게 꺾어 큐브 바로 위에서 수직 하향으로 덮치는 자세(`pitch ≈ 60°~80°`)** 로 수렴하는 현상이 빈번하게 발생하였다.
-- 상단 고정 카메라(`top_view`, 작업판 위 `0.983 m`, 위치 `(0.289, 0.089) m`)는 작업판을 거의 수직으로 내려다보므로, 손목이 아래로 꺾여 그리퍼 서보 하우징(`wrist_roll_pitch_so101_v2` 및 `STS3215` 모터 본체)이 큐브 상공에 진입하는 순간 **로봇 팔 자체가 큐브를 가리는 자기 가림(Self-Occlusion)** 이 발생하였다.
-- 이로 인해 파지 직전 가장 정밀한 위치 정렬이 필요한 `10~35 mm` 근접 구간에서 YOLO OBB 검출이 탈락(`detected = 0`)하거나 부분 가림된 조각만 박스로 잡혀 역투영 좌표가 수 cm씩 튀었고, 결과적으로 그리퍼가 허공을 집거나 손가락 외측으로 큐브를 쳐서 밀어내는 실패가 반복되었다.
+#### (1) 겪었던 문제 상황
+초기 학습 모델을 시뮬레이션과 Jetson 실물 로봇에 적용했을 때 가장 골치 아팠던 문제는, 로봇팔이 큐브를 집으러 다가갈 때 **팔꿈치는 덜 굽히고 손목 관절(`wrist_flex`)을 아래쪽으로 크게 꺾어서 큐브 바로 위를 덮치듯이 내려오는 현상(`pitch ≈ 60°~80°`)** 이 아주 자주 나타난 점이었다.
+- 우리 시스템은 작업판 위 약 `0.983 m` 높이에 고정된 상단 카메라(`top_view`) 하나로만 큐브 위치를 본다. 그런데 손목이 아래로 꺾이면서 그리퍼와 손목 모터 뭉치(`STS3215` 및 브래킷)가 큐브 바로 위를 지나가 버리니, **로봇 팔 자체가 카메라 시야를 막아 큐브를 가려버리는 문제**가 생겼다.
+- 하필 가장 정교하게 위치를 맞춰야 하는 파지 직전(`10~35 mm` 거리)에 큐브가 `40%` 미만으로 가려지면서 YOLO 검출이 끊기거나(`detected = 0`), 안 가려진 귀퉁이만 작은 박스로 잡혀 좌표가 수 cm씩 튀어 버렸다. 결국 그리퍼가 허공을 집거나 손가락 옆면으로 큐브를 툭 쳐서 밀어내는 실패가 계속 반복되었다.
 
-#### (2) 기구학적 원인 분석 (`chain_data.py` & `control.py`)
-`chain_data.py`의 SO-101 정밀 기구학 체인에서 그리퍼 툴 축의 하향 기울기 각도 `pitch`(`pitch_from_rotation(R) = arctan2(-R[2,0], hypot(R[0,0], R[1,0]))`, 수평 `0°`, 수직 하향 `+90°`)는 평면 3관절의 합인 **`pitch ≈ shoulder_lift + elbow_flex + wrist_flex`** 로 결정된다.
-- 초기 보상 설계가 손끝-큐브 간 유클리드 거리 감소만 보상하고 기울기 자유도를 제어하지 않거나 느슨하게 두었을 때, 접힌 초기 자세(`FOLDED`: `shoulder_lift = -85.9°`, `elbow_flex = +84.7°`, `wrist_flex = +51.5°` → 초기 `pitch = +50.4°`)에서 전방 낮은 곳의 큐브로 내려가는 가장 손쉬운 국소 경로는 어깨를 앞으로 숙이면서(`shoulder_lift > 0`) `wrist_flex`를 양(+)의 방향(하향, `+50°~+65°`)으로 유지해 위에서 찍어 누르는 자세(`pitch ≈ 70°~80°`)였다.
-- 반대로 가림을 피하겠다고 완전 수평(`pitch = 0°~10°`) 자세를 요구하면, 하단 고정 핑거(`fixed_jaw`)가 큐브보다 먼저 작업판 바닥을 파고들고 근거리(`X = 0.270 m`)에서는 `wrist_flex`가 음(-)의 관절 한계(`-1.658 rad ≈ -95.0°`)에 걸려 물리적으로 도달 불가능함이 `--pitch-probe` 및 기구학 분석으로 확인되었다.
-- 시뮬레이션 세그멘테이션 가시율 측정 결과, `pitch ∈ [15°, 40°]` 구간에서는 큐브 윗면의 **95% 이상이 상단 카메라에 노출**되는 반면 `60°`를 넘으면 급격히 가려졌다. 따라서 모든 시작 배치(`X ∈ [0.270, 0.330] m`)에서 바닥 충돌과 관절 한계 없이 달성 가능한 최적 해는 **어깨(`25°~50°`)와 팔꿈치(`elbow_flex = 45°~70°`)를 더 깊게 꺾어 아래팔을 세우고, 손목(`wrist_flex = -50° ~ -85°`, 음수 방향)을 아래팔 대비 위쪽(수평 방향)으로 들어 올려 그리퍼 기울기를 `20°~30°`(`TARGET_PITCH = 25°`)로 유지하는 전방 저각도 파지 자세**임을 규명하였다.
+#### (2) 왜 그런 자세가 나왔는지 원인 분석 (`chain_data.py` & `control.py`)
+`chain_data.py`에 있는 SO-101 로봇팔 기구학 구조에서 그리퍼 끝이 바닥을 향해 숙여진 각도 `pitch`(수평 `0°`, 수직 아래 `+90°`)를 계산해 보면, 옆에서 봤을 때 움직이는 세 관절의 합인 **`pitch ≈ shoulder_lift + elbow_flex + wrist_flex`** 로 결정된다.
+- 초기 보상 함수는 단순히 손끝과 큐브 사이의 직선 거리가 줄어들면 점수를 주었고 손목 기울기를 정책이 세밀하게 제어하지 못했다. 시작 자세인 접힌 자세(`FOLDED`: 어깨 `-85.9°`, 팔꿈치 `+84.7°`, 손목 `+51.5°` → 시작 `pitch = +50.4°`)에서는 이미 손목(`wrist_flex`)이 양수(+)인 아래쪽 방향으로 꺾여 있는데, 여기서 앞쪽 바닥에 있는 큐브까지 가장 빨리 거리를 줄이려다 보니 어깨만 앞으로 숙이면서 손목은 그대로 아래로 꺾인 상태(`+50°~+65°`)를 유지해 `pitch ≈ 70°~80°`로 위에서 찍어 누르는 자세로 학습된 것이었다.
+- 그렇다고 카메라 가림을 없애겠다고 완전 수평(`pitch = 0°~10°`)으로 잡게 시켜 보니, 이번에는 아래쪽 고정 손가락(`fixed_jaw`)이 큐브보다 작업판 바닥에 먼저 부딪혔고, 로봇 베이스와 가까운 위치(`X = 0.270 m`)에서는 손목을 위로 젖히는 관절 한계(`-1.658 rad ≈ -95°`)에 걸려 아예 자세가 나오지 않았다(`--pitch-probe`로 확인).
+- 시뮬레이션에서 각도별 카메라 가시율을 확인해 보니 `pitch`가 `15°~40°` 사이면 큐브의 **95% 이상이 카메라에 그대로 보이고**, `60°`를 넘어가면 급격히 가려졌다. 결국 작업 영역 전체(`X 0.270~0.330 m`)에서 바닥에 닿지 않고 카메라도 가리지 않는 최적의 자세는 **어깨(`25°~50°`)와 팔꿈치(`elbow_flex = 45°~70°`)를 더 많이 굽혀 아래팔을 세워 주고, 반대로 손목(`wrist_flex = -50° ~ -85°`, 음수 방향)은 아래팔 기준 위쪽(수평 쪽)으로 들어 올려 그리퍼 기울기를 `20°~30°`(`TARGET_PITCH = 25°`)로 맞추는 앞쪽 저각도 자세**라는 결론을 얻었다.
 
-#### (3) 다계층 해결 과정 (자세·제어·보상·커리큘럼 통합 재설계)
-1. **제어 타겟 및 행동 공간 개편 (`task_contract.py`, `control.py`, `observation.py`)**:
-   - 인위적인 고정 `20°` 스냅을 제거하고 5번째 정책 행동 `a[4]`(`PITCH_STEP = ±5°/step`, `PITCH_MIN = -60°`, `PITCH_MAX = +75°`)를 추가하여 정책이 상황에 맞게 손목 각도를 능동 조율하도록 변경하였다.
-   - `motor_target()`의 `bounded_dls` 야코비안에 1차 피치 야코비안 행(`0.075 * jpitch`)을 결합하고, `obs[16:19]`에 정규화 기울기·직전 기울기 명령·실측 기울기 변화량을 추가하여 관절 한계 근처에서의 응답성을 정책이 직접 관측하게 하였다.
-2. **보상 함수 정밀 조율 (`reward.py`)**:
-   - **기울기 잠재함수 (`pitch_potential`, L199-205)**: 파지 목표점 거리 `35 mm → 10 mm`(`NEAR_PITCH`) 진입 시 `TARGET_PITCH = 25°` 기준 `±5°` 대역(`20°~30°`)에서 최고 잠재값 `+2.0`(`PITCH_WEIGHT`)을 부여하고 대역 이탈 시 선형 감쇠시켰다.
-   - **가시성·기울기 연동 파지 품질 계수 (`pitch_quality`, `visibility_quality`, L148-154, L394-397, L452)**: 최초 파지 확정 순간의 기울기 품질(`<=30°`에서 `1.0`, `60°`에서 `0.1`)과 MuJoCo 상단 카메라 실측 비가림 비율(`visible_fraction >= 0.90`에서 `1.0`, `0.50`에서 `0.1`)을 곱한 품질 계수 `q`를 산출하여 **파지 보너스(`8.0 * q`)와 최종 성공 보너스(`50.0 * (0.4 + 0.6 * q)`)를 차등 지급**하였다. 즉 카메라를 가리는 `70°` 자세로 우연히 성공하더라도 정석 `25°` 파지보다 보상이 대폭 깎이도록 설계하였다.
-   - **부작용 제거 (근접 감점 삭제 및 착지 시 하단 핑거 접촉 면제)**: 초기 시도에서 큐브 근처 가림/기울기 불량에 매 스텝 음(-)의 페널티를 주었을 때는 정책이 감점을 피하려고 아예 큐브 접근을 포기하는 회피 현상이 나타났다. 이에 스텝당 근접 감점을 완전히 제거하고 양(+)의 잠재함수 차분과 품질 계수 `q`로만 유도하였다. 또한 `20°~30°` 파지에서는 큐브를 목표 판에 내려놓을 때 아래쪽 손가락이 보드에 살짝 닿는 기하학적 특성을 반영해 `lower` 마일스톤 달성 후에는 `t['gripper_board'] = 0.0`(L442-445)으로 감점을 면제하여 착지 직후 큐브를 다시 들어 올리는 부작용을 해결하였다.
-3. **커리큘럼 초기 자세 정렬 (`curriculum.py`)**:
-   - `ready_start()`가 샘플링하는 개방 준비 자세의 목표 기울기를 `READY_PITCH_DEG = (20.0°, 30.0°)`로 지정하여(L104, L113), 팔꿈치를 꺾고 손목을 위로 들어 올린 저각도 파지 자세에서의 닫기·리프트 성공 데이터가 학습 초기부터 리플레이 버퍼에 안정적으로 공급되도록 하였다.
+#### (3) 수정 및 재학습을 통한 해결 과정
+1. **5번째 기울기 제어 행동 추가 (`task_contract.py`, `control.py`, `observation.py`)**
+   - 고정 각도로 강제하던 방식을 버리고 정책의 5번째 행동 `a[4]`(`PITCH_STEP = ±5°/step`, 허용 범위 `[-60°, 75°]`)를 새로 만들어 정책이 직접 손목 각도를 조절하게 했다.
+   - `motor_target()`의 역기구학 야코비안에 피치 제어 행(`0.075 * jpitch`)을 추가하고, 관측 벡터 `obs[16:19]`에도 현재 기울기와 직전 기울기 명령, 실제 변화량을 넣어 손목이 한계에 걸렸는지 스스로 알 수 있게 했다.
+2. **보상 함수 수정 (`reward.py`)**
+   - **기울기 잠재 보상 (`pitch_potential`, L199-205)**: 큐브 파지점 `35 mm → 10 mm` 안으로 다가갈 때 기울기가 `20°~30°`(`25° ± 5°`) 범위에 들어오면 최대 `+2.0`점을 받도록 잠재함수를 추가했다.
+   - **가시성·각도 품질 계수 `q` 도입 (`pitch_quality`, `visibility_quality`, L148-154, L394-397)**: 큐브를 처음 잡는 순간의 기울기 점수(`30°` 이하일 때 `1.0`, `60°`일 때 `0.1`)와 실제 상단 카메라에 큐브가 안 가려지고 보이는 비율 점수(`90%` 이상일 때 `1.0`, `50%`일 때 `0.1`)를 곱해 품질 `q`를 구했다. 이 `q`를 **파지 보너스(`8.0 * q`)뿐 아니라 최종 성공 보너스(`50.0 * (0.4 + 0.6 * q)`)에도 곱해 주어서**, 위에서 손목을 꺾어 카메라를 가린 채 잡으면 설령 운 좋게 성공하더라도 점수를 적게 받도록 만들었다.
+   - **시행착오 수정 (근접 감점 제거 및 착지 시 바닥 감점 해제)**: 처음에는 큐브 근처에서 카메라를 가리거나 각도가 나쁘면 매 스텝 감점을 줘 봤는데, 그랬더니 정책이 감점을 안 받으려고 아예 큐브 근처로 안 가버리는 부작용이 생겼다. 그래서 스텝당 근접 감점은 다 빼고 양(+)의 보상으로만 유도했다. 또 `20°~30°` 각도로 비스듬히 큐브를 내려놓으면 아래쪽 손가락이 작업판에 자연스럽게 닿는데, 여기에 바닥 접촉 감점(`-0.5`)을 계속 주면 큐브를 내려놓자마자 놀라서 다시 들어 올려버렸기 때문에 `lower` 단계 이후에는 그리퍼 바닥 접촉 감점을 `0`으로 껐다(L442-445).
+3. **커리큘럼 시작 자세 맞추기 (`curriculum.py`)**
+   - `ready_start()`로 열린 그리퍼 상태에서 에피소드를 시작할 때도 목표 기울기를 `READY_PITCH_DEG = (20.0°, 30.0°)`에서 뽑도록 맞춰서, 팔꿈치를 꺾고 손목을 위로 든 자세에서 바로 집는 성공 경험이 초반부터 쌓이게 했다.
 
-#### (4) 재학습 후 개선 결과
-재학습한 V5 정책(`1,710,000 steps`, `policy_best.npz`)은 전 작업 영역에서 팔꿈치를 깊게 굽히고 손목을 위로 편 `20°~30°` 저각도 자세로 일관되게 접근하며, 파지 순간까지 상단 카메라 가시율 `95%` 이상을 유지하여 YOLO 검출 끊김에 의한 접근 실패를 해결하였다(운반 중 일시적 가림이 발생하더라도 `GraspXY` 엔코더 변위 추적이 끊김 없이 좌표를 보완).
+#### (4) 해결 결과
+이 설정으로 `1,710,000 steps`까지 재학습한 최종 V5 정책(`policy_best.npz`)은 실물 Jetson에서도 팔꿈치를 깊게 접고 손목을 위로 들어 올린 `20°~30°` 자세로 앞쪽에서 비스듬히 접근한다. 덕분에 집는 순간까지 상단 카메라에 큐브가 `95%` 이상 또렷하게 잡혀 가림으로 인한 헛스윙 문제가 해결되었다(집어서 옮기는 도중 잠깐 가려질 때도 `GraspXY`가 손끝 이동량으로 위치를 계속 이어준다).
 
 ---
 
-### 5.2 추가 트러블슈팅 사례 종합 (채터링, 그리퍼 플래핑, 오프셋, Z축 제한, 통신 지연)
+### 5.2 추가로 겪었던 문제들과 해결 과정 (파지 이후 이어서 학습, 진동, 그리퍼 떨림, 좌표 오차, Z축 제한, 통신 지연)
 
-1. **기준 자세(`reference`) 이진 스위칭에 의한 로봇팔 진동·채터링 해결 (`policy_node.py` L54-65, L700-711)**:
-   - *원인*: 연성 서보(`kp ≈ 11~17`)는 중력 때문에 명령 각도보다 처지므로, 매 스텝 측정 각도 `q`에서 다음 스텝을 계획하면 처짐 오차가 누적되어 팔이 움직이지 못한다. 반대로 직전 명령 `command`에서만 계획하면 접촉 시 와인드업(wind-up)이 발생한다. 초기에는 오차 임계값 기준으로 `command`와 `q` 사이를 이진 전환(switch)했는데, 실물 주행 로그 분석 결과 **`299 steps` 중 `87회` 전환이 발생했고 전환 시점의 `75%`(4회 중 3회)에서 관절 목표 방향이 역전**되어 팔이 심하게 떨며 큐브를 쳤다. 또한 관절별로 개별 클리핑할 경우 지연 관절과 선행 관절이 섞여 그리퍼 `pitch`가 학습 범위를 이탈했다.
-   - *해결*: 측정 자세 `q[:5]`에서 직전 명령 `command[:5]`로 향하는 **5차원 직선 위에서 전 관절을 동일 비율 `min(1.0, 0.10 / max_lag)`로 연속 클리핑**(`REFERENCE_LAG = 0.10 rad`)하고, `arm_driver`에 `95 ms` S-커브 보간(`soft_fraction`)을 결합하여 목표 역전 채터링을 완전히 제거하고 목표 지점(`X = 0.39 m`)에서의 팔 처짐 지지력을 동시에 확보하였다.
-2. **실물 그리퍼 플래핑(Jaw Flapping) 및 파지 예압 손실 해결 (`gripper_model.py`, `arm_driver.py` L291-296)**:
-   - *원인*: 학습 환경의 그리퍼는 토크 제한(`-0.6 ~ +0.8 N·m`)과 감쇠(`0.6`) 때문에 `0.1 s` 동안 최대 `0.048~0.065 rad`만 천천히 움직여 정책의 급격한 명령 진동을 저역통과 필터처럼 부드럽게 깎아준다. 반면 실물 `STS3215` 서보는 명령을 즉각 추종하므로 동일한 정책 출력을 직결하자 접근·운반 중 그리퍼가 파닥거리는(flapping) 현상이 발생했다.
-   - *해결*: 시뮬레이터 그리퍼의 관성(`0.035`), 마찰(`0.052`), 감쇠(`0.6`), 토크 한계를 10서브스텝 암시적 적분으로 모사하는 `SimGripper`를 `arm_driver`의 `100 Hz` 루프에 삽입해 학습 때와 동일한 궤적으로 성형하고, 닫힘 중 큐브에 막혀 모델 위치가 실측보다 `BLOCK_GAP = 0.08 rad` 이상 앞서면 즉시 원래의 완전 닫힘 목표(`goal`)를 직송해 강한 파지 토크가 걸리도록 구현하였다.
-3. **좌표계·원근 투영 오프셋 및 YOLO 미세 노이즈 해결 (`real_arm_calibration.yaml`, `policy_node.py` L150-171, L686-697)**:
-   - *원인*: 보드 평면(`Z = SURFACE`) 기준 호모그래피는 큐브 윗면(`+25 mm`)의 방사형 원근 밀림과 팔 최대 신장 시의 기구적 처짐을 완벽히 상쇄하지 못해 파지점이 수 mm 얕아지고 목표 안착점이 `+X` 방향으로 밀리는 경향이 있었으며, 정지 큐브에서도 YOLO 꼭짓점이 `~1 mm` 내외로 흔들렸다.
-   - *해결*: 6축 실측 영점(`joint_offset_rad`) 보정 위에 파지 전 `CubeXYDeadband(1.0 mm)` 필터를 적용하고, 안전 가드용 실제 FK는 보존한 채 정책 입력 관측에만 접근 시 `tip_dx_mm = -5.0 mm`, 파지 중 `held_jaw_bias_rad = +0.038 rad`, 파지 후 `goal_dx_mm = -10.0 mm`를 분리 주입하여 파지 깊이와 목표 중심 안착률을 개선하였다. 또한 `tools/cube_pose.py`와 `tools/sim_twin.py`로 실물 초기 큐브 위치를 MuJoCo 디지털 트윈에 동일 배치해 괴리 발생 스텝(`APART_M = 10 mm`)을 정량 추적하였다.
-4. **Z축 보드 충돌 제한, 리프트 목표 현실화 및 실물 Pitch 이탈 동결 해결 (`control.py` L46-105, L132-207, `guards.py`)**:
-   - *원인*: ① 초기 `20~30 mm` 리프트 기준은 실물 서보 처짐과 보드 높이 편차 때문에 도달하지 못해 운반 보상이 활성화되지 않는 문제가 있었고, ② 실물에서 외력이나 처짐으로 측정 `pitch`가 `[-60°, 75°]` 밖으로 살짝 벗어났을 때 기존 `guarded_target`이 모든 후보 스텝을 기각(`scale=0`)하여 에피소드 끝까지 로봇팔이 얼어붙는(freeze) 치명적 버그가 확인되었다.
-   - *해결*: ① 리프트 인정 높이를 실물이 여유 있게 달성하는 `LIFT_HEIGHT = 10 mm`(안착 `<= 5 mm`)로 재설계하고, ② 6개 이동 바디의 STL 충돌 메시 컨벡스 헐(`HULLS`) 최저점을 경로 분할점마다 검사하는 2중 Z축 방어선(`path_safe` 여유 `+0.5 mm`, 하드웨어 `backstop_safe` 한계 `-1.0 mm` 및 비악화 탈출 허용)을 구축하였으며, ③ 측정 `pitch`가 범위 밖일 때 손끝 위치를 유지한 채 범위 안쪽으로 1스텝 회전 복귀시키는 `pitch_goal()` 및 `PITCH_RECOVERY_SCALE = 0.01` 분기(`control.py` L196-206)를 추가해 동결 현상을 해결하였다.
-5. **Feetech 시리얼 버스 100 Hz 통신 병목 및 서보 가속도 제한 해결 (`hardware_interface.py` L92-95, L153-163, `arm_driver.py` L38-40)**:
-   - *원인*: 외부 SDK(`vassar_feetech_servo_sdk`)의 `write_position()`이 매 쓰기마다 6개 서보의 모드와 토크 플래그를 개별 조회(**쓰기 1회당 12회의 추가 UART 왕복 패킷**)하여 `100 Hz` 제어 주기를 지연시켰고, 고정 가속도 레지스터 값 `50`(`~7.7 rad/s^2`) 때문에 `0.1 s` 정책 스텝 동안 계획된 변위의 일부만 이동하였다.
-   - *해결*: 토크 활성화 직후 첫 쓰기에서만 SDK 검증을 수행하고 이후에는 `_prepared = True` 상태에서 `groupSyncWrite` 단일 브로드캐스트 패킷만 전송하도록 최적화하였으며, 서보 가속도 레지스터를 `DEFAULT_ACCELERATION = 254`(STS3215 최대 응답)로 상향하고 부드러운 가감속은 상위 `arm_driver`의 `95 ms` S-커브가 직접 담당하도록 역할을 분리하였다.
+1. **기준 자세(`reference`) 전환 때문에 팔이 덜덜 떨리던(채터링) 문제 (`policy_node.py` L54-65, L700-711)**
+   - *원인*: 실물 서보가 무르다 보니 현재 측정 각도 `q`에서만 다음 위치를 계획하면 중력 처짐 때문에 팔이 아래로 가라앉고, 직전 명령값 `command`에서만 계획하면 물체에 닿았을 때 목표값이 계속 쌓이는 문제가 있었다. 처음에는 오차 크기를 기준으로 `command`와 `q` 중 하나를 선택해 전환(switch)하는 규칙을 썼는데, 실물 로그를 뜯어보니 **`299 steps` 동안 기준이 `87번`이나 바뀌었고, 바뀔 때마다 4번 중 3번(`75%`) 꼴로 관절 목표 방향이 반대로 뒤집히면서** 팔이 심하게 떨리고 큐브를 쳐버렸다. 또 관절마다 따로 클리핑을 걸면 덜 따라온 관절과 잘 따라온 관절이 섞여 그리퍼 기울기가 엉뚱하게 틀어졌다.
+   - *해결*: 이진 스위칭을 없애고 측정 자세 `q[:5]`와 직전 명령 `command[:5]`를 잇는 **직선 위에서 5개 관절을 모두 같은 비율 `min(1.0, 0.10 / max_lag)`로 부드럽게 당겨 오는 방식**(`REFERENCE_LAG = 0.10 rad`)으로 바꿨다. 여기에 `arm_driver`의 `95 ms` S-커브 보간을 더하자 방향 역전으로 인한 진동이 사라졌고 목표 지점(`0.39 m`)까지 팔을 뻗었을 때도 처지지 않고 높이를 유지했다.
+2. **실물 그리퍼가 파닥거리며 떨리는(Jaw Flapping) 문제 (`gripper_model.py`, `arm_driver.py` L291-296)**
+   - *원인*: 시뮬레이션 그리퍼는 토크 제한(`-0.6 ~ +0.8 N·m`)과 감쇠(`0.6`) 때문에 `0.1 s`에 `0.05 rad` 정도밖에 못 움직여서, 정책이 개폐 명령을 크게 흔들어도 실제 손가락은 부드럽게 움직였다. 그런데 실물 `STS3215` 모터는 반응이 빨라 명령을 그대로 다 따라가다 보니 이동 중에 그리퍼가 계속 파닥거리는 현상이 생겼다.
+   - *해결*: 시뮬레이터 그리퍼의 물리 특성(관성 `0.035`, 마찰 `0.052`, 감쇠 `0.6`)을 똑같이 계산하는 `SimGripper` 모델을 `arm_driver`의 `100 Hz` 루프 안에 넣어 명령을 한 번 걸러서 보냈다. 대신 그리퍼를 닫다가 큐브에 걸려 실제 각도가 모델보다 `0.08 rad`(`BLOCK_GAP`) 이상 뒤처지면 큐브를 잡은 것으로 보고 원래의 닫기 목표값을 바로 보내 꽉 조이는 힘이 걸리게 했다.
+3. **카메라 원근 오차, YOLO 미세 떨림, 팔 처짐으로 인한 위치 오차 (`real_arm_calibration.yaml`, `policy_node.py` L150-171, L686-697)**
+   - *원인*: 호모그래피 행렬이 작업판 바닥 높이를 기준으로 맞춰져 있다 보니 `25 mm` 높이가 있는 큐브는 원근감 때문에 약간 밀려 보이고, 목표 위치(`X = 0.390 m`)처럼 팔을 멀리 뻗는 곳에서는 팔 처짐까지 겹쳐 큐브를 조금 얕게 집거나 목표 사각형 바깥쪽에 내려놓는 일이 있었다. 가만히 있는 큐브의 YOLO 좌표가 `1 mm` 정도씩 흔들리는 것도 접근을 불안정하게 만들었다.
+   - *해결*: 6축 영점 오프셋(`joint_offset_rad`)을 먼저 맞춘 뒤, 잡기 전 YOLO 떨림은 `CubeXYDeadband(1.0 mm)`로 잡아주었다. 그리고 안전 검사용 실제 기구학(FK)은 건드리지 않은 채 정책 입력 관측값에만 접근할 때 `tip_dx_mm = -5.0 mm`, 잡고 있을 때 `held_jaw_bias_rad = +0.038 rad`, 잡은 뒤 목표점 `goal_dx_mm = -10.0 mm`를 넣어 파지 깊이와 목표 중앙 안착 위치를 정확히 맞췄다. 실물과 시뮬레이션이 어디서부터 달라지는지 확인할 때는 `tools/cube_pose.py`와 `sim_twin.py`로 똑같은 큐브 위치에서 두 궤적을 나란히 비교하며 튜닝했다.
+4. **Z축 바닥 충돌 방지, 리프트 높이 조정 및 손목 각도 이탈 시 멈춤 현상 해결 (`control.py`, `guards.py`)**
+   - *원인*: ① 시뮬레이션에서 정했던 `20~30 mm` 리프트 높이는 실물 모터가 무르고 바닥 높이 오차가 있어 도달하지 못하는 경우가 생겼고, ② 실물에서 팔이 처지거나 부딪혀서 측정된 `pitch`가 허용 범위(`[-60°, 75°]`) 밖으로 조금만 넘어가면 기존 `guarded_target` 안전 검사가 모든 이동을 거부(`scale = 0`)해 버려 회차가 끝날 때까지 로봇팔이 그대로 멈춰버리는 버그가 있었다.
+   - *해결*: ① 리프트 기준 높이를 실물에서도 안정적으로 넘기는 `10 mm`(`LIFT_HEIGHT`)로 낮췄고, ② 각 링크 STL 충돌 메시의 외곽 정점(`HULLS`) 최저 높이를 경로 중간중간 검사하는 2중 바닥 보호(`path_safe` `+0.5 mm` 여유, 드라이버 `backstop_safe` `-1.0 mm` 한계)를 넣었으며, ③ `pitch`가 범위를 벗어났을 때는 손끝 위치는 고정한 채 손목 각도만 범위 안쪽으로 한 스텝 돌려 복귀시키는 `pitch_goal()`과 `PITCH_RECOVERY_SCALE = 0.01` 예외 처리를 추가해 멈춤 현상을 없앴다.
+5. **Feetech 서보 통신 지연 및 낮은 가속도 설정 문제 (`hardware_interface.py` L92-95, L153-163, `arm_driver.py` L38-40)**
+   - *원인*: 사용 중인 서보 SDK(`vassar_feetech_servo_sdk`)의 기본 `write_position()` 함수가 명령을 한 번 보낼 때마다 6개 모터의 모드와 토크 상태를 일일이 먼저 읽어오는 구조(**쓰기 1번당 12번의 추가 시리얼 왕복 통신**)여서 `100 Hz` 제어 주기가 계속 밀렸다. 게다가 모터 내부 가속도 레지스터 값이 `50`(`~7.7 rad/s^2`)으로 낮게 잡혀 있어 `0.1 s` 동안 목표한 만큼 다 움직이지 못했다.
+   - *해결*: 토크를 켠 직후 첫 번째 쓰기에서만 SDK 상태 확인을 거치고, 그 뒤부터는 `_prepared = True` 플래그를 두고 `groupSyncWrite` 패킷 딱 1개만 보내도록 고쳐 통신 병목을 없앴다. 모터 가속도 레지스터도 최대치인 `254`(`DEFAULT_ACCELERATION`)로 올리고, 대신 부드러운 가감속은 상위 `arm_driver`의 `95 ms` S-커브가 맡도록 역할을 나눴다.
+6. **집기(파지) 단계가 너무 드물게 일어나거나 어설프게 잡힌 채 다음 단계로 넘어가 후반 학습이 안 되던 문제 (`curriculum.py`, `reward.py`, `gripper_load.py`)**
+   - *원인*: 매번 접힌 초기 자세(`FOLDED`)에서만 학습을 시작하면 무작위 탐색으로 25 mm 큐브를 정확히 집는 일이 너무 드물게 일어나(`78만 스텝` 동안 파지 0회), 집기 이후의 운반·하강·해제 동작을 연습할 기회가 거의 없었다. 또한 손가락이 큐브를 살짝 스치거나 튕겨 올린 어설픈 접촉만으로 다음 단계로 넘어가 버리면, 제대로 쥐지 못한 상태에서 운반을 시도하다 바로 떨어뜨려 후반 단계 학습이 제대로 이어지지 않았다.
+   - *해결*: 먼저 `reward.py`와 `gripper_load.py`에서 양쪽 손가락 접촉(`e.dual`)과 함께 **그리퍼 서보가 실제로 큐브를 꽉 조이는 부하(`gripper_load >= 0.50`)가 `0.04 s` 이상 유지될 때만** 집기 완료(`held = True`)로 인정해 설익은 단계 전환을 막았다. 그 위에서 `curriculum.py`의 `SuccessStateReplay` 래퍼를 통해 ① 에피소드의 `30%`(`ready_probability`)는 큐브 바로 앞 열린 그리퍼 자세(`ready_start`)에서 시작해 집기 경험을 늘리고, ② 정책이 스스로 집기와 리프트를 마치고 넘어간 **집기 이후 단계(`phase 2` 운반, `phase 3` 하강, `phase 4` 해제)의 물리 상태(`mjSTATE_INTEGRATION`)를 단계별 최대 120개씩 저장해 두었다가 새 에피소드의 `48%`(`restore_probability`)를 해당 지점부터 바로 이어서 학습**하게 설계했다. 이때 복원 직후에도 `milestone_valid()`로 양쪽 파지와 공중 부양(`h > 2 mm`)이 유지되는지 다시 검사해 확실히 잡힌 상태에서만 후반 학습이 이어지도록 했다.
 
-### 5.3 트러블슈팅 전후 비교 요약표
+### 5.3 오작동 수정 전후 비교 요약표
 
-| 이슈 항목 | 근본 원인 | 수정 파일 및 핵심 파라미터 / 함수 | 수정 전 (Before) | 수정 후 (After) |
+| 문제 항목 | 발생 원인 | 수정한 파일 및 주요 설정·함수 | 수정 전 (Before) | 수정 후 (After) |
 | :--- | :--- | :--- | :--- | :--- |
-| **손목 하향 꺾임 큐브 가림** | 최단 거리 하강 시 `wrist_flex > 0` 수직 접근(`pitch 60°~80°`)으로 손목이 상단 카메라 시야 차단 | `control.py` (`a[4]`, `PITCH_STEP=5°`)<br>`reward.py` (`TARGET_PITCH=25°`, `q` 가중)<br>`curriculum.py` (`READY_PITCH_DEG=(20,30)`) | 가시율 `< 40%`로 파지 직전 YOLO 미검출 다발, `70°` 파지 총보상 `-129 ~ +50` | 팔꿈치 굽힘 + 손목 상향(`20°~30°`) 저각도 접근, 가시율 `>= 95%`, 총보상 `+89 ~ +99` |
-| **기준 자세 전환 팔 채터링** | 명령/측정 자세 이진 스위칭 및 관절별 독립 클리핑으로 목표 역전·기울기 왜곡 | `policy_node.py` (`REFERENCE_LAG=0.10` 직선 동시 보간)<br>`arm_driver.py` (`arm_ramp_ms=95` S-커브) | `299 steps` 중 `87회` 전환, 전환 시 `75%` 관절 목표 역전으로 심한 진동 및 큐브 밀침 | 연속 비율 보간 + 가속도 연속 S-커브로 목표 역전 `0회`, 원거리(`0.39 m`) 처짐 지지 유지 |
-| **그리퍼 플래핑 및 파지 슬립** | 느린 시뮬 그리퍼에 맞춰 학습된 큰 명령 진폭을 고속 실물 서보에 직결 | `gripper_model.py` (`SimGripper`, `BLOCK_GAP=0.08`)<br>`arm_driver.py` (`_rate_limited`) | 접근·운반 중 실물 그리퍼가 요동치며 파지 불안정 유발 | 학습 그리퍼 슬루율(`0.91~1.25 rad/s`) 재현 + 큐브 접촉 시 완전 닫힘 예압 자동 인가 |
-| **실물 좌표·처짐 오프셋** | 평면 호모그래피 원근 오차, YOLO 미세 노이즈, 최대 신장 시 중력 처짐 | `real_arm_calibration.yaml` (`tip_dx=-5mm`, `goal_dx=-10mm`, `held_jaw_bias=0.038`, `deadband=1mm`) | 파지 위치가 얕거나 목표 사각형 뒤쪽 경계를 넘어 안착 실패 | 안전 FK 왜곡 없이 관측만 정밀 보정하여 파지 성공률 및 목표 `50×50 mm` 중앙 안착률 향상 |
-| **Z축 충돌·리프트 미달·Pitch 동결** | `20~30 mm` 과대 리프트 기준, 실물 `pitch` 한계 이탈 시 IK 전 스텝 기각 | `reward.py` (`LIFT_HEIGHT=10mm`)<br>`control.py` (`clearance`, `PITCH_RECOVERY_SCALE`)<br>`guards.py` (`backstop_safe`) | 실물 리프트 높이 미달로 운반 미진행, `pitch` 이탈 시 팔 영구 정지 | `10 mm` 안정 리프트, 이중 메시 바닥 방어(`+0.5 mm` / `-1 mm`), 범위 이탈 시 자동 회전 복귀 |
-| **100Hz 버스 지연 & 저가속** | 매 쓰기 시 12회 상태 읽기 왕복 패킷 + 낮은 가속도 레지스터(`50`) | `hardware_interface.py` (`groupSyncWrite`)<br>`arm_driver.py` (`DEFAULT_ACCELERATION=254`) | 시리얼 버스 병목 지연 및 `0.1 s` 내 계획 변위 미달 | 단일 SyncWrite 패킷으로 `100 Hz` 주기 엄수 및 스텝 추종성 확보 |
-| **학습 후반 정책 붕괴** | 소형 버퍼(`100k`)가 성공 경험만 남겨 바닥 충돌 실패 가치를 망각 | `config.yaml` (`buffer_size=1000000`)<br>`train.py` (`resume_warmup_steps=20000`) | `~420k steps` 이후 검증 성공률 `0.98 → 0.0` 급락 | 전 학습 구간 경험 보존으로 `1.71M steps`까지 안정 수렴 |
+| **손목 하향 꺾임으로 인한 큐브 가림** | 거리만 줄이려다 손목을 아래로 꺾고 위에서 수직(`pitch 60°~80°`)으로 내려와 상단 카메라를 가림 | `control.py` (`a[4]`, `PITCH_STEP=5°`)<br>`reward.py` (`TARGET_PITCH=25°`, `q` 반영)<br>`curriculum.py` (`READY_PITCH_DEG=(20,30)`) | 가시율 `< 40%`로 파지 직전 YOLO 미검출 빈발, `70°` 접근 시 총보상 `-129 ~ +50` | 팔꿈치를 굽히고 손목을 위로 든 `20°~30°` 저각도 접근, 가시율 `>= 95%`, 총보상 `+89 ~ +99` |
+| **파지 희소성 및 불완전 파지 전환** | 초기 자세 출발만으로는 집기 성공이 극히 드물고, 헐거운 접촉이 섞이면 후반 단계 학습 불가 | `curriculum.py` (`SuccessStateReplay`, `ready 30%`, `restore 48%`, `milestone_valid`)<br>`reward.py` (`GRASP_MIN_LOAD=0.50`, `0.04 s`) | `780k steps` 동안 파지 `0회` 정체 및 후반(운반·하강·해제) 학습 데이터 부족 | 조임 부하로 확실한 파지만 인정하고, 파지 완료 이후 단계(`phase 2~4`)부터 이어서 학습해 `1.71M steps` 수렴 |
+| **기준 자세 전환 시 팔 떨림(채터링)** | 명령값과 측정값을 오가며 이진 스위칭하고 관절별로 따로 클리핑해 목표 방향이 뒤집힘 | `policy_node.py` (`REFERENCE_LAG=0.10` 직선 동시 보간)<br>`arm_driver.py` (`arm_ramp_ms=95` S-커브) | `299 steps` 중 `87회` 전환, 전환 시 `75%` 확률로 목표 역전 및 심한 팔 진동 발생 | 직선 비율 보간 + S-커브 적용으로 목표 역전 `0회`, 목표점(`0.39 m`) 처짐 없이 부드럽게 이동 |
+| **실물 그리퍼 파닥거림(플래핑)** | 느린 시뮬 그리퍼에 맞춰 학습된 큰 개폐 명령을 반응이 빠른 실물 서보에 그대로 전달 | `gripper_model.py` (`SimGripper`, `BLOCK_GAP=0.08`)<br>`arm_driver.py` (`_rate_limited`) | 이동 중에 그리퍼가 계속 열렸다 닫혔다 떨며 파지가 불안정함 | 시뮬 그리퍼 속도(`0.91~1.25 rad/s`) 재현 + 큐브가 걸리면 자동으로 끝까지 닫아 꽉 조임 |
+| **실물 위치 오차 및 YOLO 떨림** | 바닥 기준 호모그래피의 원근 오차, YOLO 미세 노이즈, 팔을 뻗었을 때의 중력 처짐 | `real_arm_calibration.yaml` (`tip_dx=-5mm`, `goal_dx=-10mm`, `held_jaw_bias=0.038`, `deadband=1mm`) | 큐브를 얕게 집어 놓치거나 목표 칸 뒤쪽 경계를 살짝 넘겨 내려놓음 | 안전 검사용 FK는 유지한 채 관측값만 보정해 파지 안정성과 `50×50 mm` 중앙 안착률 개선 |
+| **바닥 충돌·리프트 미달·Pitch 멈춤** | 실물 대비 높은 `20~30 mm` 리프트 기준, 실물 `pitch` 범위 이탈 시 모든 이동 거부 | `reward.py` (`LIFT_HEIGHT=10mm`)<br>`control.py` (`clearance`, `PITCH_RECOVERY_SCALE`)<br>`guards.py` (`backstop_safe`) | 리프트 단계로 못 넘어가거나 `pitch`가 한계를 살짝 넘으면 팔이 끝까지 멈춤 | `10 mm` 리프트로 안정화, 2중 바닥 충돌 검사(`+0.5 mm` / `-1 mm`), 각도 이탈 시 자동 복귀 |
+| **100Hz 통신 밀림 및 느린 반응** | 매 명령마다 12번의 상태 확인 패킷 왕복 + 낮은 모터 가속도 레지스터(`50`) | `hardware_interface.py` (`groupSyncWrite`)<br>`arm_driver.py` (`DEFAULT_ACCELERATION=254`) | 시리얼 통신 지연으로 `100 Hz` 주기 흔들림 및 `0.1 s` 내 이동량 부족 | 패킷 1개 묶음 전송으로 `100 Hz` 주기 유지 및 계획한 스텝 거리 정상 추종 |
+| **학습 중반 이후 정책 붕괴** | 작은 버퍼(`100k`)에 최근 성공만 남아 초반 바닥 충돌 실패의 감점을 잊어버림 | `config.yaml` (`buffer_size=1000000`)<br>`train.py` (`resume_warmup_steps=20000`) | `~420k steps` 이후 검증 성공률이 `0.98`에서 `0.0`으로 급락 | 버퍼 10배 확장으로 초기 실패 경험을 함께 보존해 `1.71M steps`까지 안정적으로 학습 |
 
-### 5.4 남은 한계 및 향후 개선 방향
+### 5.4 남은 한계 및 아쉬운 점
 
-1. **단일 평면 호모그래피의 원근 투영 한계 (`camera.yaml`)**: 현재 비전 파이프라인은 렌즈 왜곡 보정이나 큐브 높이 보정 없이 작업판 바닥 평면(`Z = SURFACE`) 기준 4점 호모그래피만 사용한다. 큐브를 공중으로 들어 올리면 카메라 광선 기하에 의해 실제보다 방사형 바깥쪽으로 `5~7 mm` 밀려 관측되므로, 향후 카메라 내부 파라미터(`K, dist`) 보정과 손끝 FK 높이 `tip_z`를 결합한 동적 평면 역투영으로 확장할 여지가 있다.
-2. **큐브 `yaw` 미관측에 따른 `45°` 회전 배치 여유 감소**: `yaw_observation: false` 설계로 회전 모호성을 피했으나, 큐브가 `45°`로 놓여 그대로 목표에 안착할 경우 축 정렬 외접 폭이 `25 mm`에서 `25√2 ≈ 35.36 mm`로 커져 `50×50 mm` 목표 사각형 내 중심 허용 오차가 `±12.5 mm`에서 `±7.3 mm`로 줄어든다. 또한 `wrist_roll`을 수평 유지(`R[2,2] = 0`)에만 사용하므로 비스듬한 큐브 파지 시 핑거 닫힘 과정에서 미세 회전 슬립이 발생할 수 있다.
-3. **기체별 수동 오프셋 의존성**: `real_arm_calibration.yaml`의 `joint_offset_rad`, `tip_dx_mm(-5.0)`, `goal_dx_mm(-10.0)`는 본 조의 실습 장비에서 실측·튜닝한 값이므로 다른 SO-101 기체에 배포할 때는 재보정이 필요하다(`runtime_profiles.py`의 9점 그리드 보정 `cube_grid9.json` 및 부하 프로파일 `grip_load.json` 자동 피팅 절차를 활용하면 수동 오프셋 의존도를 줄일 수 있다).
-4. **할인율(`γ = 0.99`) 하에서의 차분 보상 비대칭성**: `lecture.md` 5절에 분석된 바와 같이 잠재함수 차분 `Φ(s') - Φ(s)`는 비할인 합은 정확히 상쇄되나 `γ = 0.99`에서는 앞선 양(+)의 보상이 뒤따르는 감점보다 미세하게 크게 할인 반영된다(엄밀한 PBRS 형태인 `γ Φ(s') - Φ(s)`로 전환 시 이론적 불변성까지 완전 보장 가능).
+1. **바닥 평면 기준 호모그래피의 원근 오차 (`camera.yaml`)**: 현재 카메라 좌표 변환은 렌즈 왜곡 보정이나 높이 보정 없이 작업판 바닥면(`Z = SURFACE`) 기준 4점 호모그래피만 사용한다. 그래서 큐브를 공중으로 들어 올리면 카메라 각도 때문에 실제 위치보다 바깥쪽으로 `5~7 mm` 정도 밀려 보이는 오차가 남는다. 추후 카메라 내부 파라미터(`K, dist`)를 보정하고 손끝 높이(`tip_z`)를 이용해 평면 높이를 같이 반영하면 더 정확한 좌표를 얻을 수 있을 것이다.
+2. **큐브 회전각(`yaw`) 미사용에 따른 `45°` 배치 시 목표 여유 감소**: 잘못된 회전각 추정을 피하려고 `yaw` 관측을 뺐지만, 큐브가 `45°`로 돌아간 채 목표 칸에 놓이면 가로세로 차지하는 폭이 `25 mm`에서 `25√2 ≈ 35.4 mm`로 넓어진다. 이 때문에 `50×50 mm` 목표 영역 안에서 허용되는 중심 오차 여유도 `±12.5 mm`에서 `±7.3 mm`로 좁아지며, 손목 롤(`wrist_roll`)을 수평 유지에만 쓰다 보니 비스듬한 큐브를 잡을 때 손가락 끝에서 살짝 미끄러지며 도는 경우가 가끔 남는다.
+3. **로봇 기기마다 보정값을 다시 맞춰야 하는 점**: `real_arm_calibration.yaml`에 넣은 관절 영점이나 `tip_dx_mm(-5.0)`, `goal_dx_mm(-10.0)` 값은 우리 조가 사용한 실습실 로봇팔에서 직접 재서 맞춘 값이라, 다른 SO-101 장비에 그대로 옮기면 조립 편차 때문에 값이 조금씩 달라질 수 있다(`runtime_profiles.py`에 구현해 둔 9점 그리드 보정이나 부하 측정 프로필을 활용하면 수동 튜닝 부담을 줄일 수 있다).
+4. **할인율(`γ = 0.99`)로 인한 잠재 보상 비대칭**: `lecture.md` 5절에서도 다뤘듯이 상태 잠재값 차이 `Φ(s') - Φ(s)`를 보상으로 쓰면 할인율이 없을 때는 왕복 이동 합이 정확히 0이 되지만, `γ = 0.99`가 곱해지면 먼저 받은 양(+)의 점수가 나중에 깎이는 음(-)의 점수보다 아주 조금 더 크게 반영되는 수학적 한계가 남아 있다.
 
 ---
 
-## 6. 재현성 가이드: 의존성, 설정 경로 및 실행 커맨드
+## 6. 실행 환경 및 재현 방법
 
-### 6.1 소프트웨어·하드웨어 의존성 명세
+### 6.1 개발 및 실행 환경 패키지 버전
 
-| 환경 구분 | 관리 방식 및 가상환경 경로 | 핵심 패키지 및 고정 버전 (저장소 실측 기준) |
+| 환경 구분 | 관리 도구 및 가상환경 위치 | 주요 패키지 및 고정 버전 |
 | :--- | :--- | :--- |
-| **SAC 학습 · MuJoCo 시뮬레이션**<br>(Windows / Linux / macOS / Jetson 공통) | `uv` 패키지 매니저 (`pyproject.toml` + `uv.lock`)<br>저장소 루트 `.venv/` | Python `3.10.x`, PyTorch `2.4.1` (CPU), MuJoCo `3.11.0`, Gymnasium `1.2.1`, Stable-Baselines3 `2.7.1`, NumPy `1.26.4`, SciPy `1.13.1`, OpenCV `4.10.0.84`, PyYAML `6.0.3`, TensorBoard `2.20.0`, cloudpickle `3.1.1` |
-| **Jetson 실물 비전 · ROS 2 제어**<br>(NVIDIA Jetson 전용) | `--system-site-packages` venv<br>`TermProject_12_YOLO/.venv/` + `~/ros2_base` | CUDA `12.2`, NVIDIA PyTorch `2.4.0a0+3bcc3cddb5.nv24.07`, CUDA 소스 빌드 `torchvision 0.19.0`, `ultralytics 8.3.253` (`--no-deps`), 시스템 OpenCV `4.10.0` (GStreamer 지원), ROS 2 (`rclpy`, `cv_bridge`, `rmw_fastrtps_cpp`), `vassar-feetech-servo-sdk` |
+| **SAC 학습 · MuJoCo 시뮬레이션**<br>(Windows / Linux / macOS / Jetson 공통) | `uv` (`pyproject.toml` + `uv.lock`)<br>프로젝트 루트 `.venv/` | Python `3.10.x`, PyTorch `2.4.1` (CPU), MuJoCo `3.11.0`, Gymnasium `1.2.1`, Stable-Baselines3 `2.7.1`, NumPy `1.26.4`, SciPy `1.13.1`, OpenCV `4.10.0.84`, PyYAML `6.0.3`, TensorBoard `2.20.0`, cloudpickle `3.1.1` |
+| **Jetson 실물 비전 · ROS 2 제어**<br>(NVIDIA Jetson 전용) | `--system-site-packages` 가상환경<br>`TermProject_12_YOLO/.venv/` + `~/ros2_base` | CUDA `12.2`, NVIDIA PyTorch `2.4.0a0+3bcc3cddb5.nv24.07`, CUDA 직접 빌드 `torchvision 0.19.0`, `ultralytics 8.3.253` (`--no-deps`), 시스템 OpenCV `4.10.0` (GStreamer 포함), ROS 2 (`rclpy`, `cv_bridge`, `rmw_fastrtps_cpp`), `vassar-feetech-servo-sdk` |
 
-### 6.2 주요 모델 체크포인트 및 설정 파일 경로
+### 6.2 주요 모델 가중치 및 설정 파일 위치
 
-| 역할 | 저장소 상대 경로 | 비고 및 무결성 정보 |
+| 구분 | 파일 경로 (프로젝트 루트 기준) | 설명 및 확인 정보 |
 | :--- | :--- | :--- |
-| **최종 배포 NumPy 정책** | `TermProject_12_SAC/policies/policy_best.npz`<br>`TermProject_12_SAC/policies/policy_best.json` | `1,710,000 steps`, `actor_sha256: ae66afdd...4efc70`, PyTorch 대비 최대 오차 `8.61e-06` |
-| **최종 배포 YOLO OBB 모델** | `TermProject_12_YOLO/source_code/week07_vision_control/models/vision_obb_best.pt` | `cube_obb2` best 모델 (`5.68 MB`), 계약 파일 `vision_obb_best.vision.json` 동반 |
-| **RL 학습 및 현실화 설정** | `TermProject_12_SAC/sac_lab/config.yaml` | `buffer_size: 1000000`, `realism` 피팅 서보 파라미터 및 `curriculum` 확률 정의 |
-| **서보 버스 및 보드 안전 설정** | `TermProject_12_SAC/source_code/term_robot_control/config/joints.yaml` | `/dev/ttyACM0`, `1 Mbps`, `publish_hz: 50`, `control_hz: 100`, `board_surface_z_m: -0.0049` |
-| **실물 로봇 영점 및 관측 보정** | `TermProject_12_SAC/source_code/term_robot_control/config/real_arm_calibration.yaml` | 6축 실측 `joint_offset_rad`, `arm_ramp_ms: 95`, `tip_dx_mm: -5.0`, `goal_dx_mm: -10.0` |
+| **최종 배포 NumPy 정책** | `TermProject_12_SAC/policies/policy_best.npz`<br>`TermProject_12_SAC/policies/policy_best.json` | `1,710,000 steps` 학습 모델, `actor_sha256: ae66afdd...4efc70`, PyTorch 모델과 출력 차이 최대 `8.61e-06` |
+| **최종 배포 YOLO OBB 모델** | `TermProject_12_YOLO/source_code/week07_vision_control/models/vision_obb_best.pt` | `cube_obb2` 최고 성능 가중치 (`5.68 MB`), `vision_obb_best.vision.json` 설정 포함 |
+| **강화학습 및 현실화 설정** | `TermProject_12_SAC/sac_lab/config.yaml` | `buffer_size: 1000000`, `realism` 서보 피팅값 및 `curriculum` 시작 비율 설정 |
+| **서보 모터 및 작업판 설정** | `TermProject_12_SAC/source_code/term_robot_control/config/joints.yaml` | `/dev/ttyACM0`, `1 Mbps`, 상태 발행 `50 Hz`, 제어 `100 Hz`, 작업판 높이 `-0.0049 m` |
+| **실물 로봇 영점·오프셋 보정** | `TermProject_12_SAC/source_code/term_robot_control/config/real_arm_calibration.yaml` | 6축 실측 `joint_offset_rad`, `arm_ramp_ms: 95`, `tip_dx_mm: -5.0`, `goal_dx_mm: -10.0` |
 | **카메라 호모그래피 및 비전 설정** | `TermProject_12_YOLO/calibration/camera.yaml`<br>`TermProject_12_YOLO/source_code/week07_vision_control/config/vision.yaml` | `board_homography_base_top_v2` (`640×480`), CSI `1920×1080@30fps → 20Hz`, `conf: 0.35`, `iou: 0.45` |
 
-### 6.3 시뮬레이션 및 실물 실행 표준 커맨드 (저장소 루트 기준)
+### 6.3 시뮬레이션 및 실물 로봇 실행 명령어 (프로젝트 루트 기준)
 
-#### (1) 시뮬레이션 환경 설치, 동봉 정책 즉시 재생 및 공식 10회 평가
+#### (1) 시뮬레이션 설치, 저장된 정책 바로 보기 및 공식 10회 평가
 ```bash
-# [Linux / macOS / WSL] 1회 환경 설치 및 검증 (Windows PowerShell은 .\scripts\setup_sac.ps1 실행)
+# [Linux / macOS / WSL] 처음 한 번 환경 설치 및 확인 (Windows PowerShell은 .\scripts\setup_sac.ps1 실행)
 bash scripts/setup_sac.sh
 uv run python scripts/check_sac_env.py
 
-# 동봉된 최종 정책(policy_best.npz) MuJoCo 3D + Top/Front 카메라 실시간 재생
+# 포함되어 있는 최종 정책(policy_best.npz)으로 MuJoCo 3D 뷰어 + 상단/정면 카메라 창 실행
 uv run python -m week12_sac.visualize --npz --seed 12
 uv run python -m week12_sac.visualize --npz --seed 0 --count 10
 
-# 환경·기구학 사전 점검 및 SAC 재학습 (150만~171만 스텝) -> 공식 Seed 0~9 평가·영상 녹화 -> NumPy 추출
+# 환경 점검 후 SAC 새로 학습 -> 공식 Seed 0~9 평가 및 영상 저장 -> 실물용 NumPy 가중치 추출
 uv run python -m week12_sac.inspect_environment --pitch-probe
 uv run python -X faulthandler -u -m week12_sac.train --run-name topcam20_v5 --steps 1500000 --device cpu --threads 4
 uv run python -m week12_sac.evaluate --run topcam20_v5 --model best --official --video
@@ -479,37 +482,37 @@ uv run python TermProject_12_SAC/tools/export_actor.py \
   TermProject_12_SAC/policies/policy_best.npz
 ```
 
-#### (2) Jetson 실물 ROS 2 빌드 및 3-터미널 구동 절차
+#### (2) Jetson 실물 ROS 2 패키지 빌드 및 터미널 3개 실행 순서
 ```bash
-# [초기 1회 빌드 - 터미널 C]
+# [처음 한 번 빌드 - 터미널 C]
 source scripts/local_ros.sh
 colcon build --symlink-install \
   --base-paths "$SAC_DIR/source_code" "$YOLO_DIR/source_code/week07_vision_control" \
   --packages-select term_robot_control week07_vision_control
 source install/setup.bash
 
-# [터미널 A] 상단 CSI 카메라 + YOLO11n-OBB 검출 노드 상시 실행
+# [터미널 A] 상단 CSI 카메라 + YOLO11n-OBB 검출 노드 켜 두기
 source scripts/local_ros.sh
 ros2 launch week07_vision_control object_detection.launch.py \
   python_executable:="$(command -v python3)" \
   config_path:="$YOLO_DIR/source_code/week07_vision_control/config/vision.yaml" \
   model_path:="$YOLO_MODEL" camera_path:="$CAMERA_CFG"
 
-# [터미널 B] Feetech STS3215 로봇팔 드라이버 상시 실행 (시작 시 토크 자동 OFF)
+# [터미널 B] Feetech STS3215 로봇팔 드라이버 켜 두기 (처음 실행 시 토크는 꺼져 있음)
 source scripts/local_ros.sh
 python3 -m term_robot_control.arm_driver
 
-# [터미널 C] 서보 토크 ON -> 자동 호밍 및 30초(300스텝) 실물 정책 실행 -> 종료 시 홀드 및 토크 OFF
+# [터미널 C] 토크 켜기 -> 준비 자세 이동 후 30초(300스텝) 정책 실행 -> 끝난 뒤 토크 끄기
 source scripts/local_ros.sh
 ros2 topic pub --once /safety/torque_enable std_msgs/msg/Bool '{data: true}'
 python3 -m term_robot_control.policy_node --execute
-# 시험 완료 후 로봇팔을 손으로 받친 상태에서 토크 해제:
+# 시험이 끝나면 팔을 손으로 받친 상태에서 토크 해제:
 ros2 topic pub --once /safety/torque_enable std_msgs/msg/Bool '{data: false}'
 ```
 
-#### (3) 실물–시뮬레이션 디지털 트윈 비교 진단 (선택)
+#### (3) 실물 주행 로그와 시뮬레이션 디지털 트윈 비교 (디버깅용)
 ```bash
-# 실물 보드 위 큐브의 YOLO 관측 포즈 저장 후 동일 포즈에서 MuJoCo 트윈 실행 및 궤적 대조
+# 실제 보드 위 큐브 위치를 YOLO로 읽어 저장한 뒤, 똑같은 배치로 MuJoCo 시뮬레이터를 돌려 궤적 비교
 source scripts/local_ros.sh && python3 TermProject_12_SAC/tools/cube_pose.py
 uv run python TermProject_12_SAC/tools/sim_twin.py --view
 uv run python TermProject_12_SAC/tools/sim_twin.py --compare
