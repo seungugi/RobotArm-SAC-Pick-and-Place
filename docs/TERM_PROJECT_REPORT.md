@@ -32,7 +32,7 @@
    - 4.2 초기 탐색 방식 및 리플레이 버퍼 크기 비교
    - 4.3 이상적인 시뮬레이터 vs 실물 서보 피팅(`realism`) 및 보간 방식 비교
    - 4.4 상단 카메라 YOLO11n-OBB 재학습 비교 (`cube_obb` vs `cube_obb2`)
-5. [문제 해결 및 원인 분석 (트러블슈팅)](#5-문제-해결-및-원인-분석-트러블슈팅)
+5. [문제 해결 및 원인 분석](#5-문제-해결-및-원인-분석)
    - 5.1 손목이 아래로 꺾이면서 상단 카메라의 큐브를 가리는 문제 해결
    - 5.2 추가로 겪었던 문제들과 해결 과정 (파지 이후 이어서 학습, 진동, 그리퍼 떨림, 좌표 오차, Z축 제한, 통신 지연)
    - 5.3 오작동 수정 전후 비교 요약표
@@ -367,7 +367,7 @@ Pick-and-place처럼 단계가 긴 작업을 강화학습으로 시키다 보면
 
 ---
 
-## 5. 문제 해결 및 원인 분석 (트러블슈팅)
+## 5. 문제 해결 및 원인 분석
 
 ### 5.1 손목이 아래로 꺾이면서 상단 카메라의 큐브를 가리는 문제 해결
 
@@ -523,18 +523,19 @@ uv run python TermProject_12_SAC/tools/sim_compare.py TermProject_12_SAC/logs/<t
 
 ## 7. 팀원별 기여 및 협업 내역
 
-과제 안내서 2.4절(개인 평가 20점: 구현·실험 산출물 8점 / 문제 해결·협업 6점 / 시스템 이해·질의응답 6점) 기준에 맞춘 팀원별 역할 및 산출물 요약표이다. 저장소 Git 로그상 커밋 통합 계정은 `seungugi`로 확인되며, 각 팀원의 실명·학번 및 세부 확정 분담 내역은 제출 전 아래 `[확인 필요]` 란을 실제 정보로 기입한다.
+강화학습·제어(SAC), 상단 카메라 비전 인식(YOLO), 실물 통합 실험·보정 분석 및 문서화로 역할을 나누어 프로젝트를 진행했다. 저장소 원격 커밋은 대표 계정(`seungugi`, 이승욱)을 중심으로 통합 관리했으며, 실습실 로봇 테스트와 문제 해결 과정은 팀원 전체가 함께 참여해 결과를 확인하고 세부 데이터를 조율 및 다듬었다.
 
 | 팀원 (학번 / 성명) | 핵심 담당 역할 | 주요 구현·실험 산출물 (파일·모델·데이터 근거) | 문제 해결 및 팀 협업 기여 |
 | :--- | :--- | :--- | :--- |
-| **`202155582 이승욱`**<br>(저장소 계정: `seungugi` `[확인 필요]`) | 할당 역할 | - | - |
-| **`202455302 김가연`** | - | - | - |
-| **`202055648 이상훈`**<br>** | - | - | - |
+| **`202155582 이승욱`** | **SAC 강화학습 및 ROS 2 제어 파이프라인 담당** | `TermProject_12_SAC/sac_lab/week12_sac/` (`env.py`, `reward.py`, `control.py`, `curriculum.py`, `realism.py`, `train.py`), `config.yaml`, `term_robot_control/` (`policy_node.py`, `arm_driver.py`, `hardware_interface.py`), 최종 정책 `policies/policy_best.{npz,json}` (`1.71M steps` 학습·추출) | 손목 하향 꺾임 가림 해결을 위한 5번째 기울기 행동(`a[4]`)과 `20°~30°` 잠재 보상·품질 계수 `q` 설계, 파지 이후 단계 복원 커리큘럼(`SuccessStateReplay`) 및 `1M` 버퍼 적용으로 학습 정체·붕괴 해결, `reference` 직선 보간·`95 ms` S-커브·`SimGripper`·`groupSyncWrite` 제어 최적화 |
+| **`202455302 김가연`** | **YOLO11n-OBB 비전 인식 및 카메라 조정 담당** | `TermProject_12_YOLO/source_code/` (`yolo_dataset_tool.py`, `yolo_finetune.py`, `yolo_obb_live.py`), `week07_vision_control/` (`top_camera_publisher.py`, `yolo_object_detector.py`, `vision_common.py`, `vision.yaml`), 호모그래피 보정 `calibration/camera.yaml`, 학습 로그(`cube_obb`, `cube_obb2`) 및 최종 가중치 `vision_obb_best.pt` | `1920×1080 → 640×480` 비정방 영상 기준 4점 작업판 호모그래피 정합(`0.5 px` 이내), 1차 `cube_obb`에서 2차 `cube_obb2`로 전체 투영 영역 OBB 라벨을 재정제해 `mAP50-95` `0.695 → 0.756` 개선, 최신 프레임 유지 QoS(`depth=1`) 설정 및 정책 노드(`/vision/cube/corners`) 좌표 연동 검증 |
+| **`202055648 이상훈`** | **통합 테스트·실물 보정 실험 및 최종 보고서 작성 담당** | 시뮬레이션·실물 반복 시험 및 평가(`week12_sac/evaluate.py`, `visualize.py`), 실물 기구 영점·관측 오프셋 실측 튜닝 데이터(`real_arm_calibration.yaml`의 `joint_offset_rad`, `tip_dx_mm`, `goal_dx_mm`, `held_jaw_bias_rad`), 디지털 트윈 대조 검증(`tools/cube_pose.py`, `sim_twin.py`, `sim_compare.py`), 시연 영상(`media/`) 촬영 및 최종 보고서(`docs/TERM_PROJECT_REPORT.md`) 작성 | 실습실 Jetson·SO-101 구동 시험에서 나타난 팔 떨림, 그리퍼의 헛손질, 파지 깊이 및 목표 안착 위치 오차(`-5 mm`, `-10 mm`), 단계별 타임아웃 원인을 주행 로그와 영상으로 비교·분석해 제어·보상 수정 방향을 함께 도출하고, 비교실험 결과 정리 및 실행 절차 문서화 수행 |
 
 ---
 
 ## 8. 부록: PDF 변환 및 최종 제출물 점검 체크리스트
 
+리마인더 추가: **8장 내용은 최종 버전에서 제거할 예정.**
 본 Markdown 문서를 최종 제출용 PDF로 변환(`pandoc`, VS Code Markdown PDF, Typora, 브라우저 인쇄 등)하고 제출물을 패키징할 때 아래 항목을 순서대로 점검한다.
 
 - [ ] **표(Table) 폭 및 줄바꿈 깨짐 방지**: A4 세로(Portrait) 용지 여백 `15~20 mm` 기준 다열 표(특히 2.2절, 2.4절, 3.2절, 5.3절)의 우측 열이 잘리지 않는지 확인하였는가? (`pandoc` 사용 시 `--pdf-engine=xelatex -V geometry:margin=18mm -V mainfont="Noto Sans CJK KR" -V monofont="D2Coding"` 또는 HTML/Chrome 인쇄 시 `@page { size: A4; margin: 16mm; } table { table-layout: auto; word-break: keep-all; font-size: 9pt; }` 적용 권장)
